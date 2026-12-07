@@ -1,0 +1,187 @@
+// KAYES AI — Learning Vault / Second Brain
+// Prisma schema — PostgreSQL, local PC first. $0, no paid service.
+// Neon: DATABASE_URL must be the pooled connection string
+// (Neon dashboard → Connection string → enable pooling, e.g. ...-pooler...neon.tech).
+// The direct (non-pooled) string works for `prisma migrate dev`; the pooled one is
+// for the Vercel serverless runtime. Never commit a real DATABASE_URL.
+// Data classes (V2.1): diary, book notes, private ideas = LOCAL ONLY.
+// Public video/podcast summaries may use Gemini Free / Groq — never the private fields.
+
+// Prisma 7 — generator + datasource URL lives in prisma.config.ts, NOT here.
+// Pin prisma@7 (v8 is now `latest`). See kayes-ai-backend-pc-setup.md step 4.
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum BookStatus {
+  WILL_READ
+  READING
+  FINISHED
+  PAUSED
+}
+
+enum EntryType {
+  BOOK_NOTE
+  VIDEO
+  PODCAST
+  IDEA
+  DAY
+  HABIT_CHECK
+}
+
+model Book {
+  id           String     @id @default(cuid())
+  title        String
+  author       String?
+  // ChatGPT decision: edition matters — page numbers change by edition.
+  edition      String?
+  status       BookStatus @default(WILL_READ)
+  totalPages   Int?
+  currentPage  Int        @default(0)
+  startedAt    DateTime?
+  finishedAt   DateTime?
+  rating       Int? // 1-5, after finishing
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  notes        BookNote[]
+  sessions     ReadingSession[]
+  dayEntries   DayEntry[]
+}
+
+// ChatGPT decision: one row per reading sitting — start page, end page, pages read.
+model ReadingSession {
+  id        String   @id @default(cuid())
+  bookId    String
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  date      DateTime @db.Date
+  startPage Int
+  endPage   Int
+  createdAt DateTime @default(now())
+
+  @@index([bookId, date])
+}
+
+model BookNote {
+  id        String   @id @default(cuid())
+  bookId    String
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  page      Int
+  // LOCAL ONLY: what was written on that page, in Kayes's own words.
+  text      String
+  createdAt DateTime @default(now())
+
+  @@index([bookId, page])
+}
+
+model Video {
+  id        String   @id @default(cuid())
+  url       String   @unique
+  title     String
+  channel   String?
+  whyMatters String // one line from Kayes — why this video must never be lost
+  keyPoints String[] @default([])
+  tags      String[] @default([])
+  watchedAt DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([tags])
+}
+
+model Podcast {
+  id            String   @id @default(cuid())
+  show          String
+  episode       String
+  keyLearnings  String[] @default([])
+  // How Kayes will implement it in life — his own plan.
+  implementPlan String?
+  planStatus    String   @default("PLANNED") // PLANNED | DOING | DONE
+  listenedAt    DateTime?
+  createdAt     DateTime @default(now())
+}
+
+model Idea {
+  id        String    @id @default(cuid())
+  type      EntryType @default(IDEA)
+  // LOCAL ONLY: philosophical idea / thought, in his words.
+  text      String
+  tags      String[]  @default([])
+  sourceUrl String?
+  createdAt DateTime  @default(now())
+
+  @@index([tags])
+}
+
+model DayEntry {
+  id             String   @id @default(cuid())
+  date           DateTime @unique @db.Date
+  // LOCAL ONLY: diary / smritilipi.
+  diary          String?
+  learnings      String[] @default([])
+  skillsImproved String[] @default([])
+  mood           String?
+  bookId         String?
+  book           Book?    @relation(fields: [bookId], references: [id])
+  pagesRead      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([date])
+}
+
+model Habit {
+  id              String       @id @default(cuid())
+  name            String // habit to change
+  why             String?
+  replacement     String? // the replacement habit
+  createdAt       DateTime     @default(now())
+  checks          HabitCheck[]
+}
+
+model HabitCheck {
+  id        String   @id @default(cuid())
+  habitId   String
+  habit     Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  date      DateTime @db.Date
+  done      Boolean
+  createdAt DateTime @default(now())
+
+  @@unique([habitId, date])
+  @@index([habitId, date])
+}
+
+// Capture inbox: EVERYTHING enters here first — Telegram, chat or voice.
+// One row, one idea, saved in seconds. Classification happens after, never before saving.
+// ChatGPT decision: every inbox entry carries a privacy class.
+// PUBLIC = general idea / public link (Telegram OK). PRIVATE = diary, book notes,
+// reflections (local dashboard / local voice only — never Telegram, never free cloud AI).
+model InboxEntry {
+  id           String    @id @default(cuid())
+  rawText      String
+  source       String // TELEGRAM | CHAT | VOICE | DASHBOARD
+  privacyClass String    @default("PUBLIC") // PUBLIC | PRIVATE
+  entryType    EntryType?
+  resolved     Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+
+  @@index([resolved, createdAt])
+}
+
+// ChatGPT decision: nothing is a disconnected note — everything links.
+// A book note links to a day, a video links to an idea, a habit links to a day.
+model VaultRelation {
+  id         String   @id @default(cuid())
+  fromType   String // BOOK_NOTE | VIDEO | PODCAST | IDEA | DAY | HABIT
+  fromId     String
+  toType     String
+  toId       String
+  relation   String // e.g. LEARNED_FROM | INSPIRED | ON_DAY | IMPROVES
+  createdAt  DateTime @default(now())
+
+  @@index([fromType, fromId])
+  @@index([toType, toId])
+}
