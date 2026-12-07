@@ -18,6 +18,8 @@ type SearchResults = {
   notes: { id: string; bookId: string; page: number; text: string; createdAt: string }[];
   days: { id: string; date: string; diary: string | null; createdAt: string }[];
   ideas: { id: string; text: string; createdAt: string }[];
+  videos: { id: string; url: string; title: string; channel: string | null; createdAt: string }[];
+  podcasts: { id: string; show: string; episode: string; createdAt: string }[];
 };
 
 const box: React.CSSProperties = {
@@ -97,14 +99,42 @@ export default function Home() {
     (results?.books.length ?? 0) +
     (results?.notes.length ?? 0) +
     (results?.days.length ?? 0) +
-    (results?.ideas.length ?? 0);
+    (results?.ideas.length ?? 0) +
+    (results?.videos.length ?? 0) +
+    (results?.podcasts.length ?? 0);
 
   return (
     <main style={{ maxWidth: 720, margin: "0 auto", padding: 20, background: "#f6f8fb", minHeight: "100vh" }}>
       <h1 style={{ color: DARK, margin: "8px 0 4px" }}>Learning Vault</h1>
       <p style={{ color: "#5b6b7f", marginTop: 0 }}>
-        Capture in seconds. Find it forever. Job 1 — Capture Inbox + Search.
+        Capture in seconds. Find it forever. Jobs 1–5 — Capture, Books, Videos, Days, Podcasts &amp; Habits.
       </p>
+
+      <nav style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 20 }}>
+        {[
+          ["/books", "Books"],
+          ["/videos", "Videos"],
+          ["/days", "Days & Diary"],
+          ["/podcasts", "Podcasts"],
+          ["/habits", "Habits"],
+        ].map(([href, label]) => (
+          <a
+            key={href}
+            href={href}
+            style={{
+              background: TEAL,
+              color: "#fff",
+              borderRadius: 8,
+              padding: "8px 14px",
+              fontSize: 14,
+              textDecoration: "none",
+              fontWeight: 600,
+            }}
+          >
+            {label}
+          </a>
+        ))}
+      </nav>
 
       <section style={box}>
         <h2 style={{ marginTop: 0, color: BLUE }}>Save something</h2>
@@ -231,6 +261,35 @@ export default function Home() {
                 <ul>
                   {results.ideas.map((i) => (
                     <li key={i.id}>{i.text}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {results.videos.length > 0 && (
+              <section>
+                <h3 style={{ color: BLUE }}>Videos</h3>
+                <ul>
+                  {results.videos.map((v) => (
+                    <li key={v.id}>
+                      <a href={v.url} target="_blank" rel="noreferrer">
+                        {v.title}
+                      </a>
+                      {v.channel ? ` — ${v.channel}` : ""}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {results.podcasts.length > 0 && (
+              <section>
+                <h3 style={{ color: BLUE }}>Podcasts</h3>
+                <ul>
+                  {results.podcasts.map((p) => (
+                    <li key={p.id}>
+                      {p.show} — {p.episode}
+                    </li>
                   ))}
                 </ul>
               </section>
