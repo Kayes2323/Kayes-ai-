@@ -1,14 +1,18 @@
-// Job 4 — Daily Learning & Diary page.
+// Job 4 — Daily Learning & Diary page (RESTYLED 2026-12-08, UI/UX jobs 2–5).
 // Today's learnings + skills + pages read + diary (PRIVATE, dashboard only),
 // and a calendar-style list of past days.
 // The 9:30 PM nudge itself is the Vercel Cron → /api/nudge route, not this page.
+// Same API calls, field names and labels as before — only the presentation
+// changed to the shared component library + globals.css design system.
 "use client";
 
 import { useEffect, useState } from "react";
-
-const BLUE = "#2457C5";
-const TEAL = "#0F766E";
-const DARK = "#0B1220";
+import Card from "@/src/components/Card";
+import Button from "@/src/components/Button";
+import Input from "@/src/components/Input";
+import Textarea from "@/src/components/Textarea";
+import EmptyState from "@/src/components/EmptyState";
+import SectionHeader from "@/src/components/SectionHeader";
 
 type Day = {
   id: string;
@@ -19,24 +23,6 @@ type Day = {
   mood: string | null;
   pagesRead: number;
   book: { id: string; title: string } | null;
-};
-
-const box: React.CSSProperties = {
-  border: "1px solid #d7dee8",
-  borderRadius: 12,
-  padding: 16,
-  marginBottom: 20,
-  background: "#fff",
-};
-
-const input: React.CSSProperties = {
-  width: "100%",
-  boxSizing: "border-box",
-  padding: 10,
-  borderRadius: 8,
-  border: "1px solid #c3ccd9",
-  fontSize: 15,
-  marginBottom: 8,
 };
 
 function todayKey(): string {
@@ -100,44 +86,56 @@ export default function DaysPage() {
   }
 
   return (
-    <main style={{ maxWidth: 720, margin: "0 auto", padding: 20, background: "#f6f8fb", minHeight: "100vh" }}>
-      <p>
-        <a href="/" style={{ color: TEAL }}>
-          ← Vault home
-        </a>
-      </p>
-      <h1 style={{ color: DARK, margin: "8px 0 4px" }}>Days &amp; Diary</h1>
-      <p style={{ color: "#5b6b7f", marginTop: 0 }}>
-        Job 4 — what you learned today, in your own words. Diary is PRIVATE: dashboard only, never Telegram.
-      </p>
-      {msg && <p style={{ color: TEAL }}>{msg}</p>}
+    <>
+      <SectionHeader
+        title="Days & Diary"
+        sub="Job 4 — what you learned today, in your own words. Diary is PRIVATE: dashboard only, never Telegram."
+      />
+      {msg && <p className="msg">{msg}</p>}
 
-      <section style={box}>
-        <h2 style={{ marginTop: 0, color: BLUE }}>Today — {todayKey()}</h2>
-        <label style={{ fontSize: 14, fontWeight: 600 }}>What did you learn today? (one per line)</label>
-        <textarea value={learnings} onChange={(e) => setLearnings(e.target.value)} rows={3} style={{ ...input, resize: "vertical" }} />
-        <label style={{ fontSize: 14, fontWeight: 600 }}>Skills improved (one per line)</label>
-        <textarea value={skills} onChange={(e) => setSkills(e.target.value)} rows={2} style={{ ...input, resize: "vertical" }} />
-        <label style={{ fontSize: 14, fontWeight: 600 }}>Pages read today</label>
-        <input value={pagesRead} onChange={(e) => setPagesRead(e.target.value)} placeholder="0" style={input} inputMode="numeric" />
-        <label style={{ fontSize: 14, fontWeight: 600 }}>Diary — how did the day go?</label>
-        <textarea value={diary} onChange={(e) => setDiary(e.target.value)} rows={4} placeholder="Smritilipi — in your own words..." style={{ ...input, resize: "vertical" }} />
-        <label style={{ fontSize: 14, fontWeight: 600 }}>Mood (optional)</label>
-        <input value={mood} onChange={(e) => setMood(e.target.value)} placeholder="e.g. focused, tired, proud" style={input} />
-        <button
-          onClick={saveToday}
-          style={{ background: BLUE, color: "#fff", border: "none", borderRadius: 8, padding: "10px 18px", fontSize: 15, cursor: "pointer" }}
-        >
-          Save today
-        </button>
-      </section>
+      <Card title={`Today — ${todayKey()}`}>
+        <Textarea
+          label="What did you learn today? (one per line)"
+          value={learnings}
+          onChange={(e) => setLearnings(e.target.value)}
+          rows={3}
+        />
+        <Textarea
+          label="Skills improved (one per line)"
+          value={skills}
+          onChange={(e) => setSkills(e.target.value)}
+          rows={2}
+        />
+        <Input
+          label="Pages read today"
+          value={pagesRead}
+          onChange={(e) => setPagesRead(e.target.value)}
+          placeholder="0"
+          inputMode="numeric"
+        />
+        <Textarea
+          label="Diary — how did the day go?"
+          value={diary}
+          onChange={(e) => setDiary(e.target.value)}
+          rows={4}
+          placeholder="Smritilipi — in your own words..."
+        />
+        <Input
+          label="Mood (optional)"
+          value={mood}
+          onChange={(e) => setMood(e.target.value)}
+          placeholder="e.g. focused, tired, proud"
+        />
+        <Button onClick={saveToday}>Save today</Button>
+      </Card>
 
-      <section style={box}>
-        <h2 style={{ marginTop: 0, color: TEAL }}>Past days</h2>
-        {days.length === 0 && <p style={{ color: "#5b6b7f" }}>No days saved yet.</p>}
-        <ul style={{ listStyle: "none", padding: 0 }}>
+      <Card title="Past days" tone="teal">
+        {days.length === 0 && (
+          <EmptyState title="No days saved yet" text="Save today above and it will appear here." />
+        )}
+        <ul className="list">
           {days.map((d) => (
-            <li key={d.id} style={{ padding: "12px 0", borderBottom: "1px solid #e6ebf2" }}>
+            <li key={d.id} className="list-row">
               <strong>{new Date(d.date).toLocaleDateString()}</strong>
               {d.mood ? ` · mood: ${d.mood}` : ""}
               {d.pagesRead > 0 ? ` · ${d.pagesRead} pages` : ""}
@@ -150,13 +148,13 @@ export default function DaysPage() {
                 </ul>
               )}
               {d.skillsImproved.length > 0 && (
-                <div style={{ fontSize: 14, color: "#5b6b7f" }}>Skills: {d.skillsImproved.join(", ")}</div>
+                <div className="row-meta">Skills: {d.skillsImproved.join(", ")}</div>
               )}
               {d.diary && <div style={{ fontSize: 14, marginTop: 4 }}>{d.diary}</div>}
             </li>
           ))}
         </ul>
-      </section>
-    </main>
+      </Card>
+    </>
   );
 }

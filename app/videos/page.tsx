@@ -1,13 +1,17 @@
-// Job 3 — Video Library page.
+// Job 3 — Video Library page (RESTYLED 2026-12-08, UI/UX jobs 2–5).
 // Save a link + why it matters + tags; filter by tag or search text.
 // The original URL is always shown — never lose the source.
+// Same API calls, field names and labels as before — only the presentation
+// changed to the shared component library + globals.css design system.
 "use client";
 
 import { useEffect, useState } from "react";
-
-const BLUE = "#2457C5";
-const TEAL = "#0F766E";
-const DARK = "#0B1220";
+import Card from "@/src/components/Card";
+import Button from "@/src/components/Button";
+import Input from "@/src/components/Input";
+import TagChip from "@/src/components/TagChip";
+import EmptyState from "@/src/components/EmptyState";
+import SectionHeader from "@/src/components/SectionHeader";
 
 type Video = {
   id: string;
@@ -18,24 +22,6 @@ type Video = {
   keyPoints: string[];
   tags: string[];
   createdAt: string;
-};
-
-const box: React.CSSProperties = {
-  border: "1px solid #d7dee8",
-  borderRadius: 12,
-  padding: 16,
-  marginBottom: 20,
-  background: "#fff",
-};
-
-const input: React.CSSProperties = {
-  width: "100%",
-  boxSizing: "border-box",
-  padding: 10,
-  borderRadius: 8,
-  border: "1px solid #c3ccd9",
-  fontSize: 15,
-  marginBottom: 8,
 };
 
 export default function VideosPage() {
@@ -87,74 +73,85 @@ export default function VideosPage() {
   const allTags = Array.from(new Set(videos.flatMap((v) => v.tags))).sort();
 
   return (
-    <main style={{ maxWidth: 720, margin: "0 auto", padding: 20, background: "#f6f8fb", minHeight: "100vh" }}>
-      <p>
-        <a href="/" style={{ color: TEAL }}>
-          ← Vault home
-        </a>
-      </p>
-      <h1 style={{ color: DARK, margin: "8px 0 4px" }}>Videos</h1>
-      <p style={{ color: "#5b6b7f", marginTop: 0 }}>Job 3 — important videos, never lost, always findable.</p>
-      {msg && <p style={{ color: TEAL }}>{msg}</p>}
+    <>
+      <SectionHeader title="Videos" sub="Job 3 — important videos, never lost, always findable." />
+      {msg && <p className="msg">{msg}</p>}
 
-      <section style={box}>
-        <h2 style={{ marginTop: 0, color: BLUE }}>Save a video</h2>
-        <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Video URL (YouTube link...)" style={input} />
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" style={input} />
-        <input value={channel} onChange={(e) => setChannel(e.target.value)} placeholder="Channel (optional)" style={input} />
-        <input value={whyMatters} onChange={(e) => setWhyMatters(e.target.value)} placeholder="Why it matters — one line" style={input} />
-        <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="Tags, comma separated (optional)" style={input} />
-        <button
-          onClick={addVideo}
-          disabled={!url.trim() || !title.trim() || !whyMatters.trim()}
-          style={{ background: BLUE, color: "#fff", border: "none", borderRadius: 8, padding: "10px 18px", fontSize: 15, cursor: "pointer" }}
-        >
+      <Card title="Save a video">
+        <Input
+          label="Video URL (YouTube link...)"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          placeholder="Video URL (YouTube link...)"
+        />
+        <Input
+          label="Title"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="Title"
+        />
+        <Input
+          label="Channel (optional)"
+          value={channel}
+          onChange={(e) => setChannel(e.target.value)}
+          placeholder="Channel (optional)"
+        />
+        <Input
+          label="Why it matters — one line"
+          value={whyMatters}
+          onChange={(e) => setWhyMatters(e.target.value)}
+          placeholder="Why it matters — one line"
+        />
+        <Input
+          label="Tags, comma separated (optional)"
+          value={tags}
+          onChange={(e) => setTags(e.target.value)}
+          placeholder="Tags, comma separated (optional)"
+        />
+        <Button onClick={addVideo} disabled={!url.trim() || !title.trim() || !whyMatters.trim()}>
           Save video
-        </button>
-      </section>
+        </Button>
+      </Card>
 
-      <section style={box}>
-        <h2 style={{ marginTop: 0, color: TEAL }}>Library</h2>
-        <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-          <input
+      <Card title="Library" tone="teal">
+        <div className="search-row">
+          <Input
+            label="Search title, channel or tag..."
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && load(q)}
             placeholder="Search title, channel or tag..."
-            style={{ ...input, marginBottom: 0 }}
           />
-          <button
-            onClick={() => load(q)}
-            style={{ background: TEAL, color: "#fff", border: "none", borderRadius: 8, padding: "10px 18px", fontSize: 15, cursor: "pointer", whiteSpace: "nowrap" }}
-          >
+          <Button variant="teal" onClick={() => load(q)}>
             Search
-          </button>
+          </Button>
         </div>
         {allTags.length > 0 && (
-          <p style={{ fontSize: 14 }}>
+          <p style={{ fontSize: 14, margin: "12px 0 0" }}>
             Tags:{" "}
             {allTags.map((t) => (
-              <button
+              <TagChip
                 key={t}
                 onClick={() => {
                   setQ(t);
                   load(t);
                 }}
-                style={{ marginRight: 6, marginBottom: 6, border: `1px solid ${TEAL}`, color: TEAL, background: "#fff", borderRadius: 12, padding: "4px 10px", cursor: "pointer" }}
               >
                 {t}
-              </button>
+              </TagChip>
             ))}
           </p>
         )}
-        {videos.length === 0 && <p style={{ color: "#5b6b7f" }}>No videos saved yet.</p>}
-        <ul style={{ listStyle: "none", padding: 0 }}>
+        {videos.length === 0 && (
+          <EmptyState title="No videos saved yet" text="Save your first video above." />
+        )}
+        <ul className="list">
           {videos.map((v) => (
-            <li key={v.id} style={{ padding: "12px 0", borderBottom: "1px solid #e6ebf2" }}>
-              <a href={v.url} target="_blank" rel="noreferrer" style={{ fontSize: 16, fontWeight: 700, color: BLUE }}>
+            <li key={v.id} className="list-row">
+              <a href={v.url} target="_blank" rel="noreferrer" className="row-title-link">
                 {v.title}
               </a>
-              <div style={{ fontSize: 14, color: "#5b6b7f" }}>
+              <div className="row-meta">
                 {v.channel ? `${v.channel} · ` : ""}
                 {new Date(v.createdAt).toLocaleDateString()}
                 {v.tags.length > 0 ? ` · ${v.tags.join(", ")}` : ""}
@@ -170,7 +167,7 @@ export default function VideosPage() {
             </li>
           ))}
         </ul>
-      </section>
-    </main>
+      </Card>
+    </>
   );
 }

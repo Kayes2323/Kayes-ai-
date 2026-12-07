@@ -1,14 +1,19 @@
-// Job 2 — Book Tracker page.
+// Job 2 — Book Tracker page (RESTYLED 2026-12-08, UI/UX jobs 2–5).
 // List books with progress, open one to see page-wise notes + sessions,
 // add a note (page + text) or log a reading session (start → end page).
-// Colours from kayes-ai-design-tokens.css: Blue #2457C5, Teal #0F766E, Amber #F4B740.
+// Same API calls, field names and labels as before — only the presentation
+// changed to the shared component library + globals.css design system.
+// Colours: Blue #2457C5, Teal #0F766E, Amber #F4B740, dark #0B1220.
 "use client";
 
 import { useEffect, useState } from "react";
-
-const BLUE = "#2457C5";
-const TEAL = "#0F766E";
-const DARK = "#0B1220";
+import Card from "@/src/components/Card";
+import Button from "@/src/components/Button";
+import Input from "@/src/components/Input";
+import Textarea from "@/src/components/Textarea";
+import ProgressBar from "@/src/components/ProgressBar";
+import EmptyState from "@/src/components/EmptyState";
+import SectionHeader from "@/src/components/SectionHeader";
 
 type Book = {
   id: string;
@@ -31,34 +36,6 @@ type BookDetail = {
   currentPage: number;
   notes: { id: string; page: number; text: string; createdAt: string }[];
   sessions: { id: string; date: string; startPage: number; endPage: number }[];
-};
-
-const box: React.CSSProperties = {
-  border: "1px solid #d7dee8",
-  borderRadius: 12,
-  padding: 16,
-  marginBottom: 20,
-  background: "#fff",
-};
-
-const input: React.CSSProperties = {
-  width: "100%",
-  boxSizing: "border-box",
-  padding: 10,
-  borderRadius: 8,
-  border: "1px solid #c3ccd9",
-  fontSize: 15,
-  marginBottom: 8,
-};
-
-const btn: React.CSSProperties = {
-  background: BLUE,
-  color: "#fff",
-  border: "none",
-  borderRadius: 8,
-  padding: "10px 18px",
-  fontSize: 15,
-  cursor: "pointer",
 };
 
 export default function BooksPage() {
@@ -166,103 +143,131 @@ export default function BooksPage() {
   }
 
   return (
-    <main style={{ maxWidth: 720, margin: "0 auto", padding: 20, background: "#f6f8fb", minHeight: "100vh" }}>
-      <p>
-        <a href="/" style={{ color: TEAL }}>
-          ← Vault home
-        </a>
-      </p>
-      <h1 style={{ color: DARK, margin: "8px 0 4px" }}>Books</h1>
-      <p style={{ color: "#5b6b7f", marginTop: 0 }}>
-        Job 2 — page-wise notes, reading sessions, pages read today. First book: The 48 Laws of Power.
-      </p>
-      {msg && <p style={{ color: TEAL }}>{msg}</p>}
+    <>
+      <SectionHeader
+        title="Books"
+        sub="Job 2 — page-wise notes, reading sessions, pages read today. First book: The 48 Laws of Power."
+      />
+      {msg && <p className="msg">{msg}</p>}
 
-      <section style={box}>
-        <h2 style={{ marginTop: 0, color: BLUE }}>Add a book</h2>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title — e.g. The 48 Laws of Power" style={input} />
-        <input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="Author (optional)" style={input} />
-        <input value={edition} onChange={(e) => setEdition(e.target.value)} placeholder="Edition (optional — page numbers change by edition)" style={input} />
-        <input value={totalPages} onChange={(e) => setTotalPages(e.target.value)} placeholder="Total pages (optional)" style={input} inputMode="numeric" />
-        <button onClick={addBook} disabled={!title.trim()} style={btn}>
+      <Card title="Add a book">
+        <Input
+          label="Title — e.g. The 48 Laws of Power"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="Title — e.g. The 48 Laws of Power"
+        />
+        <Input
+          label="Author (optional)"
+          value={author}
+          onChange={(e) => setAuthor(e.target.value)}
+          placeholder="Author (optional)"
+        />
+        <Input
+          label="Edition (optional — page numbers change by edition)"
+          value={edition}
+          onChange={(e) => setEdition(e.target.value)}
+          placeholder="Edition (optional — page numbers change by edition)"
+        />
+        <Input
+          label="Total pages (optional)"
+          value={totalPages}
+          onChange={(e) => setTotalPages(e.target.value)}
+          placeholder="Total pages (optional)"
+          inputMode="numeric"
+        />
+        <Button onClick={addBook} disabled={!title.trim()}>
           Add book
-        </button>
-      </section>
+        </Button>
+      </Card>
 
-      <section style={box}>
-        <h2 style={{ marginTop: 0, color: BLUE }}>My books</h2>
-        {books.length === 0 && <p style={{ color: "#5b6b7f" }}>No books yet — add the first one above.</p>}
-        <ul style={{ listStyle: "none", padding: 0 }}>
+      <Card title="My books">
+        {books.length === 0 && (
+          <EmptyState title="No books yet" text="Add the first one above." />
+        )}
+        <ul className="list">
           {books.map((b) => (
-            <li key={b.id} style={{ padding: "10px 0", borderBottom: "1px solid #e6ebf2" }}>
-              <button
-                onClick={() => loadDetail(b.id)}
-                style={{ background: "none", border: "none", padding: 0, fontSize: 16, fontWeight: 700, color: BLUE, cursor: "pointer", textAlign: "left" }}
-              >
+            <li key={b.id} className="list-row">
+              <button onClick={() => loadDetail(b.id)} className="row-title-link">
                 {b.title}
               </button>
-              <div style={{ fontSize: 14, color: "#5b6b7f" }}>
+              <div className="row-meta">
                 {b.author ? `${b.author} · ` : ""}
                 {b.totalPages ? `page ${b.currentPage} / ${b.totalPages} · ` : `page ${b.currentPage} · `}
                 {b.status} · {b._count.notes} notes · {b._count.sessions} sessions
               </div>
               {b.totalPages && (
-                <div style={{ height: 8, background: "#e6ebf2", borderRadius: 4, marginTop: 6 }}>
-                  <div
-                    style={{
-                      height: 8,
-                      width: `${Math.min(100, Math.round((b.currentPage / b.totalPages) * 100))}%`,
-                      background: TEAL,
-                      borderRadius: 4,
-                    }}
-                  />
-                </div>
+                <ProgressBar current={b.currentPage} total={b.totalPages} label={`${b.title}: page ${b.currentPage} of ${b.totalPages}`} />
               )}
             </li>
           ))}
         </ul>
-      </section>
+      </Card>
 
       {detail && (
-        <section style={box}>
-          <h2 style={{ marginTop: 0, color: BLUE }}>{detail.title}</h2>
-          <p style={{ color: "#5b6b7f" }}>
+        <Card title={detail.title}>
+          <p className="muted">
             {detail.author ? `${detail.author} · ` : ""}
             {detail.edition ? `Edition: ${detail.edition} · ` : ""}
             Page {detail.currentPage}
             {detail.totalPages ? ` / ${detail.totalPages}` : ""} · {detail.status} ·{" "}
             <strong>{detail.pagesToday} pages today</strong>
           </p>
-          <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+          <div className="status-pills" role="group" aria-label="Book status">
             {["READING", "PAUSED", "FINISHED"].map((s) => (
               <button
                 key={s}
                 onClick={() => setStatus(s)}
-                style={{ ...btn, background: detail.status === s ? TEAL : "#8a99ad", padding: "6px 12px", fontSize: 13 }}
+                className={`status-pill${detail.status === s ? " active" : ""}`}
+                aria-pressed={detail.status === s}
               >
                 {s}
               </button>
             ))}
           </div>
 
-          <h3 style={{ color: BLUE }}>Add a page note</h3>
-          <input value={notePage} onChange={(e) => setNotePage(e.target.value)} placeholder="Page number" style={input} inputMode="numeric" />
-          <textarea value={noteText} onChange={(e) => setNoteText(e.target.value)} rows={3} placeholder="What was written there, in your own words..." style={{ ...input, resize: "vertical" }} />
-          <button onClick={addNote} disabled={!notePage || !noteText.trim()} style={{ ...btn, background: TEAL }}>
+          <h3 className="subhead">Add a page note</h3>
+          <Input
+            label="Page number"
+            value={notePage}
+            onChange={(e) => setNotePage(e.target.value)}
+            placeholder="Page number"
+            inputMode="numeric"
+          />
+          <Textarea
+            label="Note"
+            value={noteText}
+            onChange={(e) => setNoteText(e.target.value)}
+            rows={3}
+            placeholder="What was written there, in your own words..."
+          />
+          <Button variant="teal" onClick={addNote} disabled={!notePage || !noteText.trim()}>
             Save note
-          </button>
+          </Button>
 
-          <h3 style={{ color: BLUE, marginTop: 20 }}>Log a reading session</h3>
-          <div style={{ display: "flex", gap: 8 }}>
-            <input value={startPage} onChange={(e) => setStartPage(e.target.value)} placeholder="Start page" style={input} inputMode="numeric" />
-            <input value={endPage} onChange={(e) => setEndPage(e.target.value)} placeholder="End page" style={input} inputMode="numeric" />
+          <h3 className="subhead">Log a reading session</h3>
+          <div className="inline-row">
+            <Input
+              label="Start page"
+              value={startPage}
+              onChange={(e) => setStartPage(e.target.value)}
+              placeholder="Start page"
+              inputMode="numeric"
+            />
+            <Input
+              label="End page"
+              value={endPage}
+              onChange={(e) => setEndPage(e.target.value)}
+              placeholder="End page"
+              inputMode="numeric"
+            />
           </div>
-          <button onClick={addSession} disabled={!startPage || !endPage} style={btn}>
+          <Button onClick={addSession} disabled={!startPage || !endPage}>
             Save session
-          </button>
+          </Button>
 
-          <h3 style={{ color: BLUE, marginTop: 20 }}>Page notes</h3>
-          {detail.notes.length === 0 && <p style={{ color: "#5b6b7f" }}>No notes yet.</p>}
+          <h3 className="subhead">Page notes</h3>
+          {detail.notes.length === 0 && <p className="muted">No notes yet.</p>}
           <ul>
             {detail.notes.map((n) => (
               <li key={n.id}>
@@ -271,8 +276,8 @@ export default function BooksPage() {
             ))}
           </ul>
 
-          <h3 style={{ color: BLUE }}>Recent sessions</h3>
-          {detail.sessions.length === 0 && <p style={{ color: "#5b6b7f" }}>No sessions yet.</p>}
+          <h3 className="subhead">Recent sessions</h3>
+          {detail.sessions.length === 0 && <p className="muted">No sessions yet.</p>}
           <ul>
             {detail.sessions.map((s) => (
               <li key={s.id}>
@@ -280,8 +285,8 @@ export default function BooksPage() {
               </li>
             ))}
           </ul>
-        </section>
+        </Card>
       )}
-    </main>
+    </>
   );
 }

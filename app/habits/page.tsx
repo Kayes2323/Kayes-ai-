@@ -1,15 +1,17 @@
-// Job 5 (part 2) — Habit Tracker page.
+// Job 5 (part 2) — Habit Tracker page (RESTYLED 2026-12-08, UI/UX jobs 2–5).
 // Add a habit to change + its replacement, then check today done/missed.
 // Streak is computed from HabitCheck rows — consecutive done days ending today
 // (or yesterday, if today is not checked yet).
+// Same API calls, field names and labels as before — only the presentation
+// changed to the shared component library + globals.css design system.
 "use client";
 
 import { useEffect, useState } from "react";
-
-const BLUE = "#2457C5";
-const TEAL = "#0F766E";
-const AMBER = "#F4B740";
-const DARK = "#0B1220";
+import Card from "@/src/components/Card";
+import Button from "@/src/components/Button";
+import Input from "@/src/components/Input";
+import EmptyState from "@/src/components/EmptyState";
+import SectionHeader from "@/src/components/SectionHeader";
 
 type Habit = {
   id: string;
@@ -19,24 +21,6 @@ type Habit = {
   streak: number;
   checkedToday: boolean;
   todayDone: boolean | null;
-};
-
-const box: React.CSSProperties = {
-  border: "1px solid #d7dee8",
-  borderRadius: 12,
-  padding: 16,
-  marginBottom: 20,
-  background: "#fff",
-};
-
-const input: React.CSSProperties = {
-  width: "100%",
-  boxSizing: "border-box",
-  padding: 10,
-  borderRadius: 8,
-  border: "1px solid #c3ccd9",
-  fontSize: 15,
-  marginBottom: 8,
 };
 
 export default function HabitsPage() {
@@ -85,82 +69,76 @@ export default function HabitsPage() {
   }
 
   return (
-    <main style={{ maxWidth: 720, margin: "0 auto", padding: 20, background: "#f6f8fb", minHeight: "100vh" }}>
-      <p>
-        <a href="/" style={{ color: TEAL }}>
-          ← Vault home
-        </a>
-      </p>
-      <h1 style={{ color: DARK, margin: "8px 0 4px" }}>Habits</h1>
-      <p style={{ color: "#5b6b7f", marginTop: 0 }}>Job 5 — which habit to change, how to change it, and the streak.</p>
-      {msg && <p style={{ color: TEAL }}>{msg}</p>}
+    <>
+      <SectionHeader
+        title="Habits"
+        sub="Job 5 — which habit to change, how to change it, and the streak."
+      />
+      {msg && <p className="msg">{msg}</p>}
 
-      <section style={box}>
-        <h2 style={{ marginTop: 0, color: BLUE }}>Add a habit to change</h2>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Habit to change — e.g. late-night scrolling" style={input} />
-        <input value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Why change it? (optional)" style={input} />
-        <input value={replacement} onChange={(e) => setReplacement(e.target.value)} placeholder="Replacement habit (optional)" style={input} />
-        <button
-          onClick={addHabit}
-          disabled={!name.trim()}
-          style={{ background: BLUE, color: "#fff", border: "none", borderRadius: 8, padding: "10px 18px", fontSize: 15, cursor: "pointer" }}
-        >
+      <Card title="Add a habit to change">
+        <Input
+          label="Habit to change — e.g. late-night scrolling"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Habit to change — e.g. late-night scrolling"
+        />
+        <Input
+          label="Why change it? (optional)"
+          value={why}
+          onChange={(e) => setWhy(e.target.value)}
+          placeholder="Why change it? (optional)"
+        />
+        <Input
+          label="Replacement habit (optional)"
+          value={replacement}
+          onChange={(e) => setReplacement(e.target.value)}
+          placeholder="Replacement habit (optional)"
+        />
+        <Button onClick={addHabit} disabled={!name.trim()}>
           Add habit
-        </button>
-      </section>
+        </Button>
+      </Card>
 
-      <section style={box}>
-        <h2 style={{ marginTop: 0, color: TEAL }}>My habits</h2>
-        {habits.length === 0 && <p style={{ color: "#5b6b7f" }}>No habits yet — add the first one above.</p>}
-        <ul style={{ listStyle: "none", padding: 0 }}>
+      <Card title="My habits" tone="teal">
+        {habits.length === 0 && (
+          <EmptyState title="No habits yet" text="Add the first one above." />
+        )}
+        <ul className="list">
           {habits.map((h) => (
-            <li key={h.id} style={{ padding: "12px 0", borderBottom: "1px solid #e6ebf2" }}>
+            <li key={h.id} className="list-row">
               <strong style={{ fontSize: 16 }}>{h.name}</strong>{" "}
-              <span style={{ background: AMBER, color: DARK, borderRadius: 12, padding: "2px 10px", fontSize: 13, fontWeight: 700 }}>
-                🔥 {h.streak} day streak
-              </span>
-              {h.why && <div style={{ fontSize: 14, color: "#5b6b7f" }}>Why: {h.why}</div>}
-              {h.replacement && <div style={{ fontSize: 14, color: "#5b6b7f" }}>Instead: {h.replacement}</div>}
-              <div style={{ display: "flex", gap: 8, marginTop: 8, alignItems: "center" }}>
+              <span className="badge badge-amber">🔥 {h.streak} day streak</span>
+              {h.why && <div className="row-meta">Why: {h.why}</div>}
+              {h.replacement && <div className="row-meta">Instead: {h.replacement}</div>}
+              <div className="inline-row" style={{ marginTop: 8, alignItems: "center" }}>
                 <span style={{ fontSize: 14 }}>Today:</span>
-                <button
+                <Button
+                  variant={h.todayDone === true ? "teal" : "ghost"}
+                  size="sm"
                   onClick={() => check(h.id, true)}
-                  style={{
-                    background: h.todayDone === true ? TEAL : "#8a99ad",
-                    color: "#fff",
-                    border: "none",
-                    borderRadius: 8,
-                    padding: "8px 16px",
-                    fontSize: 14,
-                    cursor: "pointer",
-                  }}
+                  aria-pressed={h.todayDone === true}
                 >
                   Done ✓
-                </button>
-                <button
+                </Button>
+                <Button
+                  variant={h.todayDone === false ? "danger" : "ghost"}
+                  size="sm"
                   onClick={() => check(h.id, false)}
-                  style={{
-                    background: h.todayDone === false ? "#b3382e" : "#8a99ad",
-                    color: "#fff",
-                    border: "none",
-                    borderRadius: 8,
-                    padding: "8px 16px",
-                    fontSize: 14,
-                    cursor: "pointer",
-                  }}
+                  aria-pressed={h.todayDone === false}
                 >
                   Missed ✗
-                </button>
-                {h.checkedToday && <span style={{ fontSize: 13, color: TEAL }}>Checked for today.</span>}
+                </Button>
+                {h.checkedToday && <span className="msg" style={{ fontSize: 13 }}>Checked for today.</span>}
               </div>
             </li>
           ))}
         </ul>
-        <p style={{ fontSize: 13, color: "#5b6b7f" }}>
+        <p className="small">
           Weekly review: look at the streaks every Sunday — a habit with a broken streak needs a smaller
           replacement step, not a bigger promise.
         </p>
-      </section>
-    </main>
+      </Card>
+    </>
   );
 }

@@ -1,16 +1,13 @@
-// Minimal Job 1 dashboard — API-first, no heavy UI lib.
-// Two things only: (1) a capture box that saves a PRIVATE note via /api/capture,
-// (2) a search box that queries /api/search and shows grouped results.
-// Colours from kayes-ai-design-tokens.css: Blue #2457C5, Teal #0F766E,
-// Amber #F4B740, dark KAYES AI #0B1220.
+// Home dashboard — UI REDESIGN (2026-12-08).
+// Real app home, mobile-first: mascot greeting, search on top, quick capture,
+// today's snapshot stats, nav cards to every section, grouped search results.
+// Same API calls as before — /api/capture (PRIVATE), /api/search, and read-only
+// counts from /api/books, /api/videos, /api/podcasts, /api/habits, /api/days.
+// Nothing about the APIs changed; only the presentation did.
 "use client";
 
-import { useState } from "react";
-
-const BLUE = "#2457C5";
-const TEAL = "#0F766E";
-const AMBER = "#F4B740";
-const DARK = "#0B1220";
+import { useEffect, useState } from "react";
+import EmptyState from "@/src/components/EmptyState";
 
 type SearchResults = {
   inbox: { id: string; rawText: string; source: string; createdAt: string }[];
@@ -22,22 +19,22 @@ type SearchResults = {
   podcasts: { id: string; show: string; episode: string; createdAt: string }[];
 };
 
-const box: React.CSSProperties = {
-  border: "1px solid #d7dee8",
-  borderRadius: 12,
-  padding: 16,
-  marginBottom: 20,
-  background: "#fff",
-};
+function todayKey(): string {
+  const now = new Date();
+  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-${String(
+    now.getUTCDate(),
+  ).padStart(2, "0")}`;
+}
 
-const input: React.CSSProperties = {
-  width: "100%",
-  boxSizing: "border-box",
-  padding: 10,
-  borderRadius: 8,
-  border: "1px solid #c3ccd9",
-  fontSize: 15,
-};
+function dhakaDate(): string {
+  return new Date().toLocaleDateString("en-GB", {
+    timeZone: "Asia/Dhaka",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
 
 export default function Home() {
   const [text, setText] = useState("");
@@ -47,6 +44,47 @@ export default function Home() {
   const [level, setLevel] = useState("");
   const [results, setResults] = useState<SearchResults | null>(null);
   const [searching, setSearching] = useState(false);
+  const [searched, setSearched] = useState(false);
+
+  // Today's snapshot — read-only counts, fail soft (show "—" if offline).
+  const [pagesToday, setPagesToday] = useState<number | null>(null);
+  const [bestStreak, setBestStreak] = useState<number | null>(null);
+  const [bookCount, setBookCount] = useState<number | null>(null);
+  const [videoCount, setVideoCount] = useState<number | null>(null);
+  const [podcastCount, setPodcastCount] = useState<number | null>(null);
+  const [habitCount, setHabitCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    async function loadStats() {
+      const [books, videos, podcasts, habits, day] = await Promise.allSettled([
+        fetch("/api/books").then((r) => r.json()),
+        fetch("/api/videos").then((r) => r.json()),
+        fetch("/api/podcasts").then((r) => r.json()),
+        fetch("/api/habits").then((r) => r.json()),
+        fetch(`/api/days?date=${todayKey()}`).then((r) => r.json()),
+      ]);
+      if (books.status === "fulfilled" && Array.isArray(books.value.books)) {
+        setBookCount(books.value.books.length);
+      }
+      if (videos.status === "fulfilled" && Array.isArray(videos.value.videos)) {
+        setVideoCount(videos.value.videos.length);
+      }
+      if (podcasts.status === "fulfilled" && Array.isArray(podcasts.value.podcasts)) {
+        setPodcastCount(podcasts.value.podcasts.length);
+      }
+      if (habits.status === "fulfilled" && Array.isArray(habits.value.habits)) {
+        const hs = habits.value.habits as { streak: number }[];
+        setHabitCount(hs.length);
+        setBestStreak(hs.reduce((m, h) => Math.max(m, h.streak ?? 0), 0));
+      }
+      if (day.status === "fulfilled" && day.value.day) {
+        setPagesToday(day.value.day.pagesRead ?? 0);
+      } else if (day.status === "fulfilled") {
+        setPagesToday(0);
+      }
+    }
+    loadStats();
+  }, []);
 
   async function save() {
     if (!text.trim()) return;
@@ -78,6 +116,7 @@ export default function Home() {
     if (!q.trim()) return;
     setSearching(true);
     setResults(null);
+    setSearched(false);
     try {
       const res = await fetch(`/api/search?q=${encodeURIComponent(q.trim())}`);
       const data = await res.json();
@@ -91,6 +130,7 @@ export default function Home() {
       setLevel("Search failed — check your connection and try again.");
     } finally {
       setSearching(false);
+      setSearched(true);
     }
   }
 
@@ -104,120 +144,67 @@ export default function Home() {
     (results?.podcasts.length ?? 0);
 
   return (
-    <main style={{ maxWidth: 720, margin: "0 auto", padding: 20, background: "#f6f8fb", minHeight: "100vh" }}>
-      <h1 style={{ color: DARK, margin: "8px 0 4px" }}>Learning Vault</h1>
-      <p style={{ color: "#5b6b7f", marginTop: 0 }}>
-        Capture in seconds. Find it forever. Jobs 1–5 — Capture, Books, Videos, Days, Podcasts &amp; Habits.
-      </p>
-
-      <nav style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 20 }}>
-        {[
-          ["/books", "Books"],
-          ["/videos", "Videos"],
-          ["/days", "Days & Diary"],
-          ["/podcasts", "Podcasts"],
-          ["/habits", "Habits"],
-        ].map(([href, label]) => (
-          <a
-            key={href}
-            href={href}
-            style={{
-              background: TEAL,
-              color: "#fff",
-              borderRadius: 8,
-              padding: "8px 14px",
-              fontSize: 14,
-              textDecoration: "none",
-              fontWeight: 600,
-            }}
-          >
-            {label}
-          </a>
-        ))}
-      </nav>
-
-      <section style={box}>
-        <h2 style={{ marginTop: 0, color: BLUE }}>Save something</h2>
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          rows={4}
-          placeholder="A thought, a book page (e.g. 48 Laws page 112...), a video link, a diary line..."
-          style={{ ...input, resize: "vertical" }}
+    <>
+      {/* ---- Hero: mascot greeting ---- */}
+      <section className="hero">
+        <img
+          src="/mascot/master-anchor.webp"
+          alt="Kayes — your KAYES AI mascot"
+          className="hero-mascot"
+          width={96}
+          height={96}
         />
-        <p style={{ fontSize: 13, color: "#5b6b7f" }}>
-          Saved as <strong>PRIVATE</strong> from this dashboard. Telegram capture is PUBLIC only —
-          never send private diary or book notes there.
-        </p>
-        <button
-          onClick={save}
-          disabled={saving || !text.trim()}
-          style={{
-            background: saving ? "#9db6e8" : BLUE,
-            color: "#fff",
-            border: "none",
-            borderRadius: 8,
-            padding: "10px 20px",
-            fontSize: 15,
-            cursor: saving ? "wait" : "pointer",
-          }}
-        >
-          {saving ? "Saving..." : "Save to vault"}
-        </button>
-        {saveMsg && <p style={{ color: TEAL }}>{saveMsg}</p>}
+        <div>
+          <h1 className="hero-greeting">Welcome back, Kayes</h1>
+          <p className="hero-date">{dhakaDate()}</p>
+          <p className="hero-line">Ajke ki shikhle? — save it before it slips away.</p>
+        </div>
       </section>
 
-      <section style={box}>
-        <h2 style={{ marginTop: 0, color: TEAL }}>Search the vault</h2>
-        <div style={{ display: "flex", gap: 8 }}>
+      {/* ---- Search on top ---- */}
+      <section className="card">
+        <div className="search-row">
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && search()}
-            placeholder="Try: a word you wrote, a book title, a page number..."
-            style={input}
+            placeholder="Search your vault — a word, a book, a page..."
+            className="input"
+            aria-label="Search the vault"
           />
-          <button
-            onClick={search}
-            disabled={searching || !q.trim()}
-            style={{
-              background: TEAL,
-              color: "#fff",
-              border: "none",
-              borderRadius: 8,
-              padding: "10px 18px",
-              fontSize: 15,
-              cursor: "pointer",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {searching ? "..." : "Search"}
+          <button onClick={search} disabled={searching || !q.trim()} className="btn btn-teal">
+            {searching ? "…" : "Search"}
           </button>
         </div>
-        {level && <p style={{ color: "#5b6b7f" }}>{level}</p>}
+        {level && <p className="small" style={{ marginTop: 8, marginBottom: 0 }}>{level}</p>}
 
-        {results && (
+        {searched && results && total === 0 && (
+          <EmptyState
+            title={`Nothing found for “${q}”`}
+            text="Try a different word — or save it first with the box below."
+          />
+        )}
+
+        {results && total > 0 && (
           <div>
-            <p style={{ fontWeight: 600 }}>
-              {total === 0 ? "Nothing found yet — save something first." : `${total} result${total === 1 ? "" : "s"}`}
+            <p style={{ fontWeight: 700, margin: "12px 0 0" }}>
+              {total} result{total === 1 ? "" : "s"}
             </p>
-
             {results.inbox.length > 0 && (
-              <section>
-                <h3 style={{ color: BLUE }}>Inbox captures</h3>
+              <div className="result-group">
+                <h3>Inbox captures</h3>
                 <ul>
                   {results.inbox.map((r) => (
                     <li key={r.id}>
-                      {r.rawText} <small style={{ color: "#5b6b7f" }}>({r.source})</small>
+                      {r.rawText} <span className="small">({r.source})</span>
                     </li>
                   ))}
                 </ul>
-              </section>
+              </div>
             )}
-
             {results.books.length > 0 && (
-              <section>
-                <h3 style={{ color: BLUE }}>Books</h3>
+              <div className="result-group">
+                <h3>Books</h3>
                 <ul>
                   {results.books.map((b) => (
                     <li key={b.id}>
@@ -226,12 +213,11 @@ export default function Home() {
                     </li>
                   ))}
                 </ul>
-              </section>
+              </div>
             )}
-
             {results.notes.length > 0 && (
-              <section>
-                <h3 style={{ color: BLUE }}>Book notes</h3>
+              <div className="result-group">
+                <h3>Book notes</h3>
                 <ul>
                   {results.notes.map((n) => (
                     <li key={n.id}>
@@ -239,12 +225,11 @@ export default function Home() {
                     </li>
                   ))}
                 </ul>
-              </section>
+              </div>
             )}
-
             {results.days.length > 0 && (
-              <section>
-                <h3 style={{ color: BLUE }}>Days / diary</h3>
+              <div className="result-group">
+                <h3>Days / diary</h3>
                 <ul>
                   {results.days.map((d) => (
                     <li key={d.id}>
@@ -252,23 +237,21 @@ export default function Home() {
                     </li>
                   ))}
                 </ul>
-              </section>
+              </div>
             )}
-
             {results.ideas.length > 0 && (
-              <section>
-                <h3 style={{ color: BLUE }}>Ideas</h3>
+              <div className="result-group">
+                <h3>Ideas</h3>
                 <ul>
                   {results.ideas.map((i) => (
                     <li key={i.id}>{i.text}</li>
                   ))}
                 </ul>
-              </section>
+              </div>
             )}
-
             {results.videos.length > 0 && (
-              <section>
-                <h3 style={{ color: BLUE }}>Videos</h3>
+              <div className="result-group">
+                <h3>Videos</h3>
                 <ul>
                   {results.videos.map((v) => (
                     <li key={v.id}>
@@ -279,12 +262,11 @@ export default function Home() {
                     </li>
                   ))}
                 </ul>
-              </section>
+              </div>
             )}
-
             {results.podcasts.length > 0 && (
-              <section>
-                <h3 style={{ color: BLUE }}>Podcasts</h3>
+              <div className="result-group">
+                <h3>Podcasts</h3>
                 <ul>
                   {results.podcasts.map((p) => (
                     <li key={p.id}>
@@ -292,16 +274,95 @@ export default function Home() {
                     </li>
                   ))}
                 </ul>
-              </section>
+              </div>
             )}
           </div>
         )}
       </section>
 
-      <p style={{ fontSize: 13, color: "#5b6b7f" }}>
-        Voice transcription is not in Job 1 — <span style={{ color: AMBER, fontWeight: 700 }}>●</span> coming
-        later (local Whisper). Semantic search (pgvector) also comes later.
+      {/* ---- Quick capture ---- */}
+      <section className="card">
+        <h2 className="card-title">Save something — in seconds</h2>
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          rows={4}
+          placeholder="A thought, a book page (e.g. 48 Laws page 112...), a video link, a diary line..."
+          className="textarea"
+          aria-label="Save something to the vault"
+        />
+        <p className="small">
+          Saved as <strong>PRIVATE</strong> from this dashboard. Telegram capture is PUBLIC only —
+          never send private diary or book notes there.
+        </p>
+        <button onClick={save} disabled={saving || !text.trim()} className="btn btn-block">
+          {saving ? "Saving…" : "Save to vault"}
+        </button>
+        {saveMsg && <p className="msg" style={{ marginBottom: 0 }}>{saveMsg}</p>}
+      </section>
+
+      {/* ---- Today's snapshot ---- */}
+      <div className="stat-grid" aria-label="Today's snapshot">
+        <div className="stat">
+          <div className="stat-num">{pagesToday ?? "—"}</div>
+          <div className="stat-label">pages read today</div>
+        </div>
+        <div className="stat">
+          <div className="stat-num teal">{bestStreak ?? "—"}</div>
+          <div className="stat-label">best habit streak (days)</div>
+        </div>
+        <div className="stat">
+          <div className="stat-num blue">{bookCount ?? "—"}</div>
+          <div className="stat-label">books in the vault</div>
+        </div>
+      </div>
+
+      {/* ---- Nav cards ---- */}
+      <nav className="nav-cards" aria-label="Vault sections">
+        <a href="/books" className="nav-card">
+          <div className="nav-card-icon">📖</div>
+          <div className="nav-card-title">Books</div>
+          <div className="nav-card-count">{bookCount === null ? "…" : `${bookCount} saved`}</div>
+          <div className="nav-card-sub">Page-wise notes &amp; sessions</div>
+        </a>
+        <a href="/videos" className="nav-card">
+          <div className="nav-card-icon">▶️</div>
+          <div className="nav-card-title">Videos</div>
+          <div className="nav-card-count">{videoCount === null ? "…" : `${videoCount} saved`}</div>
+          <div className="nav-card-sub">Never lose a good video</div>
+        </a>
+        <a href="/days" className="nav-card">
+          <div className="nav-card-icon">📅</div>
+          <div className="nav-card-title">Days &amp; Diary</div>
+          <div className="nav-card-count">{pagesToday === null ? "…" : `${pagesToday} pages today`}</div>
+          <div className="nav-card-sub">What you learned today</div>
+        </a>
+        <a href="/podcasts" className="nav-card">
+          <div className="nav-card-icon">🎧</div>
+          <div className="nav-card-title">Podcasts</div>
+          <div className="nav-card-count">{podcastCount === null ? "…" : `${podcastCount} episodes`}</div>
+          <div className="nav-card-sub">Learnings you will live</div>
+        </a>
+        <a href="/habits" className="nav-card nav-card-wide">
+          <div className="nav-card-icon">🔥</div>
+          <div className="nav-card-title">Habits</div>
+          <div className="nav-card-count">
+            {habitCount === null ? "…" : `${habitCount} habit${habitCount === 1 ? "" : "s"} · best streak ${bestStreak ?? "—"} days`}
+          </div>
+          <div className="nav-card-sub">Change one habit at a time — check today.</div>
+        </a>
+        <a href="/briefing" className="nav-card nav-card-wide">
+          <div className="nav-card-icon">🌅</div>
+          <div className="nav-card-title">Morning Briefing</div>
+          <div className="nav-card-count">7:30 AM Dhaka, every day</div>
+          <div className="nav-card-sub">Habits due, books in progress, yesterday&apos;s learnings.</div>
+        </a>
+      </nav>
+
+      <p className="foot-note">
+        Voice transcription — <span className="dot">●</span> coming later (local Whisper).
+        Semantic search (pgvector) also comes later.
       </p>
-    </main>
+    </>
   );
 }

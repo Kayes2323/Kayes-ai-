@@ -1,14 +1,17 @@
-// Job 5 (part 1) — Podcast Library page.
+// Job 5 (part 1) — Podcast Library page (RESTYLED 2026-12-08, UI/UX jobs 2–5).
 // Save show + episode + key learnings + "how I will implement this" + plan status.
 // Status moves PLANNED → DOING → DONE — the point is living the lesson, not just saving it.
+// Same API calls, field names and labels as before — only the presentation
+// changed to the shared component library + globals.css design system.
 "use client";
 
 import { useEffect, useState } from "react";
-
-const BLUE = "#2457C5";
-const TEAL = "#0F766E";
-const AMBER = "#F4B740";
-const DARK = "#0B1220";
+import Card from "@/src/components/Card";
+import Button from "@/src/components/Button";
+import Input from "@/src/components/Input";
+import Textarea from "@/src/components/Textarea";
+import EmptyState from "@/src/components/EmptyState";
+import SectionHeader from "@/src/components/SectionHeader";
 
 type Podcast = {
   id: string;
@@ -18,24 +21,6 @@ type Podcast = {
   implementPlan: string | null;
   planStatus: string;
   createdAt: string;
-};
-
-const box: React.CSSProperties = {
-  border: "1px solid #d7dee8",
-  borderRadius: 12,
-  padding: 16,
-  marginBottom: 20,
-  background: "#fff",
-};
-
-const input: React.CSSProperties = {
-  width: "100%",
-  boxSizing: "border-box",
-  padding: 10,
-  borderRadius: 8,
-  border: "1px solid #c3ccd9",
-  fontSize: 15,
-  marginBottom: 8,
 };
 
 export default function PodcastsPage() {
@@ -91,43 +76,57 @@ export default function PodcastsPage() {
   }
 
   return (
-    <main style={{ maxWidth: 720, margin: "0 auto", padding: 20, background: "#f6f8fb", minHeight: "100vh" }}>
-      <p>
-        <a href="/" style={{ color: TEAL }}>
-          ← Vault home
-        </a>
-      </p>
-      <h1 style={{ color: DARK, margin: "8px 0 4px" }}>Podcasts</h1>
-      <p style={{ color: "#5b6b7f", marginTop: 0 }}>Job 5 — what you learned, and how you will live it.</p>
-      {msg && <p style={{ color: TEAL }}>{msg}</p>}
+    <>
+      <SectionHeader title="Podcasts" sub="Job 5 — what you learned, and how you will live it." />
+      {msg && <p className="msg">{msg}</p>}
 
-      <section style={box}>
-        <h2 style={{ marginTop: 0, color: BLUE }}>Save an episode</h2>
-        <input value={show} onChange={(e) => setShow(e.target.value)} placeholder="Show name" style={input} />
-        <input value={episode} onChange={(e) => setEpisode(e.target.value)} placeholder="Episode title" style={input} />
-        <textarea value={learnings} onChange={(e) => setLearnings(e.target.value)} rows={3} placeholder="Key learnings — one per line" style={{ ...input, resize: "vertical" }} />
-        <textarea value={plan} onChange={(e) => setPlan(e.target.value)} rows={2} placeholder="How I will implement this in my life (optional)" style={{ ...input, resize: "vertical" }} />
-        <button
-          onClick={addPodcast}
-          disabled={!show.trim() || !episode.trim()}
-          style={{ background: BLUE, color: "#fff", border: "none", borderRadius: 8, padding: "10px 18px", fontSize: 15, cursor: "pointer" }}
-        >
+      <Card title="Save an episode">
+        <Input
+          label="Show name"
+          value={show}
+          onChange={(e) => setShow(e.target.value)}
+          placeholder="Show name"
+        />
+        <Input
+          label="Episode title"
+          value={episode}
+          onChange={(e) => setEpisode(e.target.value)}
+          placeholder="Episode title"
+        />
+        <Textarea
+          label="Key learnings — one per line"
+          value={learnings}
+          onChange={(e) => setLearnings(e.target.value)}
+          rows={3}
+          placeholder="Key learnings — one per line"
+        />
+        <Textarea
+          label="How I will implement this in my life (optional)"
+          value={plan}
+          onChange={(e) => setPlan(e.target.value)}
+          rows={2}
+          placeholder="How I will implement this in my life (optional)"
+        />
+        <Button onClick={addPodcast} disabled={!show.trim() || !episode.trim()}>
           Save episode
-        </button>
-      </section>
+        </Button>
+      </Card>
 
-      <section style={box}>
-        <h2 style={{ marginTop: 0, color: TEAL }}>Episodes</h2>
-        {podcasts.length === 0 && <p style={{ color: "#5b6b7f" }}>No episodes saved yet.</p>}
-        <ul style={{ listStyle: "none", padding: 0 }}>
+      <Card title="Episodes" tone="teal">
+        {podcasts.length === 0 && (
+          <EmptyState title="No episodes saved yet" text="Save your first episode above." />
+        )}
+        <ul className="list">
           {podcasts.map((p) => (
-            <li key={p.id} style={{ padding: "12px 0", borderBottom: "1px solid #e6ebf2" }}>
+            <li key={p.id} className="list-row">
               <strong>
                 {p.show} — {p.episode}
               </strong>
-              <div style={{ fontSize: 14, color: "#5b6b7f" }}>
+              <div className="row-meta">
                 {new Date(p.createdAt).toLocaleDateString()} · plan:{" "}
-                <span style={{ color: p.planStatus === "DONE" ? TEAL : AMBER, fontWeight: 700 }}>{p.planStatus}</span>
+                <span className={`badge ${p.planStatus === "DONE" ? "badge-teal" : "badge-amber"}`}>
+                  {p.planStatus}
+                </span>
               </div>
               {p.keyLearnings.length > 0 && (
                 <ul style={{ fontSize: 14, marginTop: 4 }}>
@@ -137,20 +136,13 @@ export default function PodcastsPage() {
                 </ul>
               )}
               {p.implementPlan && <div style={{ fontSize: 14, marginTop: 4 }}>Plan: {p.implementPlan}</div>}
-              <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+              <div className="status-pills" role="group" aria-label={`Plan status for ${p.show} — ${p.episode}`}>
                 {["PLANNED", "DOING", "DONE"].map((s) => (
                   <button
                     key={s}
                     onClick={() => setStatus(p.id, s)}
-                    style={{
-                      background: p.planStatus === s ? TEAL : "#8a99ad",
-                      color: "#fff",
-                      border: "none",
-                      borderRadius: 8,
-                      padding: "6px 12px",
-                      fontSize: 13,
-                      cursor: "pointer",
-                    }}
+                    className={`status-pill${p.planStatus === s ? " active" : ""}`}
+                    aria-pressed={p.planStatus === s}
                   >
                     {s}
                   </button>
@@ -159,7 +151,7 @@ export default function PodcastsPage() {
             </li>
           ))}
         </ul>
-      </section>
-    </main>
+      </Card>
+    </>
   );
 }
