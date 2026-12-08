@@ -6,7 +6,10 @@
 // Nothing about the APIs changed; only the presentation did.
 "use client";
 
+import { dhakaToday } from "@/src/lib/dhaka";
+import Link from "next/link";
 import { useEffect, useState } from "react";
+import Icon from "@/src/components/Icon";
 import EmptyState from "@/src/components/EmptyState";
 
 type SearchResults = {
@@ -20,10 +23,7 @@ type SearchResults = {
 };
 
 function todayKey(): string {
-  const now = new Date();
-  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-${String(
-    now.getUTCDate(),
-  ).padStart(2, "0")}`;
+  return dhakaToday(); // Asia/Dhaka day, not UTC
 }
 
 function dhakaDate(): string {
@@ -157,7 +157,7 @@ export default function Home() {
         <div>
           <h1 className="hero-greeting">Welcome back, Kayes</h1>
           <p className="hero-date">{dhakaDate()}</p>
-          <p className="hero-line">Ajke ki shikhle? — save it before it slips away.</p>
+          <p className="hero-line">What did you learn today? Save it before it slips away.</p>
         </div>
       </section>
 
@@ -319,44 +319,44 @@ export default function Home() {
 
       {/* ---- Nav cards ---- */}
       <nav className="nav-cards" aria-label="Vault sections">
-        <a href="/books" className="nav-card">
-          <div className="nav-card-icon">📖</div>
+        <Link href="/books" className="nav-card">
+          <div className="nav-card-icon"><Icon name="book" /></div>
           <div className="nav-card-title">Books</div>
-          <div className="nav-card-count">{bookCount === null ? "…" : `${bookCount} saved`}</div>
+          <div className="nav-card-count">{bookCount === null ? "—" : `${bookCount} saved`}</div>
           <div className="nav-card-sub">Page-wise notes &amp; sessions</div>
-        </a>
-        <a href="/videos" className="nav-card">
-          <div className="nav-card-icon">▶️</div>
+        </Link>
+        <Link href="/videos" className="nav-card">
+          <div className="nav-card-icon"><Icon name="video" /></div>
           <div className="nav-card-title">Videos</div>
-          <div className="nav-card-count">{videoCount === null ? "…" : `${videoCount} saved`}</div>
+          <div className="nav-card-count">{videoCount === null ? "—" : `${videoCount} saved`}</div>
           <div className="nav-card-sub">Never lose a good video</div>
-        </a>
-        <a href="/days" className="nav-card">
-          <div className="nav-card-icon">📅</div>
+        </Link>
+        <Link href="/days" className="nav-card">
+          <div className="nav-card-icon"><Icon name="calendar" /></div>
           <div className="nav-card-title">Days &amp; Diary</div>
-          <div className="nav-card-count">{pagesToday === null ? "…" : `${pagesToday} pages today`}</div>
+          <div className="nav-card-count">{pagesToday === null ? "—" : `${pagesToday} pages today`}</div>
           <div className="nav-card-sub">What you learned today</div>
-        </a>
-        <a href="/podcasts" className="nav-card">
-          <div className="nav-card-icon">🎧</div>
+        </Link>
+        <Link href="/podcasts" className="nav-card">
+          <div className="nav-card-icon"><Icon name="headphones" /></div>
           <div className="nav-card-title">Podcasts</div>
-          <div className="nav-card-count">{podcastCount === null ? "…" : `${podcastCount} episodes`}</div>
+          <div className="nav-card-count">{podcastCount === null ? "—" : `${podcastCount} episodes`}</div>
           <div className="nav-card-sub">Learnings you will live</div>
-        </a>
-        <a href="/habits" className="nav-card nav-card-wide">
-          <div className="nav-card-icon">🔥</div>
+        </Link>
+        <Link href="/habits" className="nav-card nav-card-wide">
+          <div className="nav-card-icon"><Icon name="flame" /></div>
           <div className="nav-card-title">Habits</div>
           <div className="nav-card-count">
-            {habitCount === null ? "…" : `${habitCount} habit${habitCount === 1 ? "" : "s"} · best streak ${bestStreak ?? "—"} days`}
+            {habitCount === null ? "—" : `${habitCount} habit${habitCount === 1 ? "" : "s"} · best streak ${bestStreak ?? "—"} days`}
           </div>
           <div className="nav-card-sub">Change one habit at a time — check today.</div>
-        </a>
-        <a href="/briefing" className="nav-card nav-card-wide">
-          <div className="nav-card-icon">🌅</div>
+        </Link>
+        <Link href="/briefing" className="nav-card nav-card-wide">
+          <div className="nav-card-icon"><Icon name="sun" /></div>
           <div className="nav-card-title">Morning Briefing</div>
           <div className="nav-card-count">7:30 AM Dhaka, every day</div>
           <div className="nav-card-sub">Habits due, books in progress, yesterday&apos;s learnings.</div>
-        </a>
+        </Link>
       </nav>
 
       <p className="foot-note">

@@ -14,6 +14,8 @@ import Textarea from "@/src/components/Textarea";
 import ProgressBar from "@/src/components/ProgressBar";
 import EmptyState from "@/src/components/EmptyState";
 import SectionHeader from "@/src/components/SectionHeader";
+import ErrorNotice from "@/src/components/ErrorNotice";
+import Skeleton from "@/src/components/Skeleton";
 
 type Book = {
   id: string;
@@ -39,6 +41,7 @@ type BookDetail = {
 };
 
 export default function BooksPage() {
+  const [loadState, setLoadState] = useState<"loading" | "ok" | "error">("loading");
   const [books, setBooks] = useState<Book[]>([]);
   const [detail, setDetail] = useState<(BookDetail & { pagesToday: number }) | null>(null);
   const [msg, setMsg] = useState("");
@@ -52,9 +55,18 @@ export default function BooksPage() {
   const [endPage, setEndPage] = useState("");
 
   async function loadBooks() {
-    const res = await fetch("/api/books");
-    const data = await res.json();
-    if (res.ok) setBooks(data.books);
+    try {
+      const res = await fetch("/api/books");
+      const data = await res.json();
+      if (res.ok) {
+          setBooks(data.books);
+          setLoadState("ok");
+        } else {
+          setLoadState("error");
+        }
+    } catch {
+      setLoadState("error");
+    }
   }
 
   async function loadDetail(id: string) {
@@ -146,7 +158,7 @@ export default function BooksPage() {
     <>
       <SectionHeader
         title="Books"
-        sub="Job 2 — page-wise notes, reading sessions, pages read today. First book: The 48 Laws of Power."
+        sub="Page-wise notes, reading sessions and pages read today."
       />
       {msg && <p className="msg">{msg}</p>}
 
@@ -155,25 +167,21 @@ export default function BooksPage() {
           label="Title — e.g. The 48 Laws of Power"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="Title — e.g. The 48 Laws of Power"
         />
         <Input
           label="Author (optional)"
           value={author}
           onChange={(e) => setAuthor(e.target.value)}
-          placeholder="Author (optional)"
         />
         <Input
           label="Edition (optional — page numbers change by edition)"
           value={edition}
           onChange={(e) => setEdition(e.target.value)}
-          placeholder="Edition (optional — page numbers change by edition)"
         />
         <Input
           label="Total pages (optional)"
           value={totalPages}
           onChange={(e) => setTotalPages(e.target.value)}
-          placeholder="Total pages (optional)"
           inputMode="numeric"
         />
         <Button onClick={addBook} disabled={!title.trim()}>
@@ -182,7 +190,9 @@ export default function BooksPage() {
       </Card>
 
       <Card title="My books">
-        {books.length === 0 && (
+        {loadState === "loading" && <Skeleton />}
+        {loadState === "error" && <ErrorNotice what="books" onRetry={loadBooks} />}
+        {loadState === "ok" && books.length === 0 && (
           <EmptyState title="No books yet" text="Add the first one above." />
         )}
         <ul className="list">
@@ -231,7 +241,6 @@ export default function BooksPage() {
             label="Page number"
             value={notePage}
             onChange={(e) => setNotePage(e.target.value)}
-            placeholder="Page number"
             inputMode="numeric"
           />
           <Textarea
@@ -251,14 +260,12 @@ export default function BooksPage() {
               label="Start page"
               value={startPage}
               onChange={(e) => setStartPage(e.target.value)}
-              placeholder="Start page"
               inputMode="numeric"
             />
             <Input
               label="End page"
               value={endPage}
               onChange={(e) => setEndPage(e.target.value)}
-              placeholder="End page"
               inputMode="numeric"
             />
           </div>

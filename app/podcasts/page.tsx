@@ -12,6 +12,8 @@ import Input from "@/src/components/Input";
 import Textarea from "@/src/components/Textarea";
 import EmptyState from "@/src/components/EmptyState";
 import SectionHeader from "@/src/components/SectionHeader";
+import ErrorNotice from "@/src/components/ErrorNotice";
+import Skeleton from "@/src/components/Skeleton";
 
 type Podcast = {
   id: string;
@@ -24,6 +26,7 @@ type Podcast = {
 };
 
 export default function PodcastsPage() {
+  const [loadState, setLoadState] = useState<"loading" | "ok" | "error">("loading");
   const [podcasts, setPodcasts] = useState<Podcast[]>([]);
   const [msg, setMsg] = useState("");
   const [show, setShow] = useState("");
@@ -32,9 +35,18 @@ export default function PodcastsPage() {
   const [plan, setPlan] = useState("");
 
   async function load() {
-    const res = await fetch("/api/podcasts");
-    const data = await res.json();
-    if (res.ok) setPodcasts(data.podcasts);
+    try {
+      const res = await fetch("/api/podcasts");
+      const data = await res.json();
+      if (res.ok) {
+          setPodcasts(data.podcasts);
+          setLoadState("ok");
+        } else {
+          setLoadState("error");
+        }
+    } catch {
+      setLoadState("error");
+    }
   }
 
   useEffect(() => {
@@ -77,7 +89,7 @@ export default function PodcastsPage() {
 
   return (
     <>
-      <SectionHeader title="Podcasts" sub="Job 5 — what you learned, and how you will live it." />
+      <SectionHeader title="Podcasts" sub="What you learned, and how you will put it into practice." />
       {msg && <p className="msg">{msg}</p>}
 
       <Card title="Save an episode">
@@ -85,27 +97,23 @@ export default function PodcastsPage() {
           label="Show name"
           value={show}
           onChange={(e) => setShow(e.target.value)}
-          placeholder="Show name"
         />
         <Input
           label="Episode title"
           value={episode}
           onChange={(e) => setEpisode(e.target.value)}
-          placeholder="Episode title"
         />
         <Textarea
           label="Key learnings — one per line"
           value={learnings}
           onChange={(e) => setLearnings(e.target.value)}
           rows={3}
-          placeholder="Key learnings — one per line"
         />
         <Textarea
           label="How I will implement this in my life (optional)"
           value={plan}
           onChange={(e) => setPlan(e.target.value)}
           rows={2}
-          placeholder="How I will implement this in my life (optional)"
         />
         <Button onClick={addPodcast} disabled={!show.trim() || !episode.trim()}>
           Save episode
@@ -113,7 +121,9 @@ export default function PodcastsPage() {
       </Card>
 
       <Card title="Episodes" tone="teal">
-        {podcasts.length === 0 && (
+        {loadState === "loading" && <Skeleton />}
+        {loadState === "error" && <ErrorNotice what="episodes" onRetry={load} />}
+        {loadState === "ok" && podcasts.length === 0 && (
           <EmptyState title="No episodes saved yet" text="Save your first episode above." />
         )}
         <ul className="list">

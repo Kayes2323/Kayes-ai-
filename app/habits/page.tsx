@@ -12,6 +12,8 @@ import Button from "@/src/components/Button";
 import Input from "@/src/components/Input";
 import EmptyState from "@/src/components/EmptyState";
 import SectionHeader from "@/src/components/SectionHeader";
+import ErrorNotice from "@/src/components/ErrorNotice";
+import Skeleton from "@/src/components/Skeleton";
 
 type Habit = {
   id: string;
@@ -24,6 +26,7 @@ type Habit = {
 };
 
 export default function HabitsPage() {
+  const [loadState, setLoadState] = useState<"loading" | "ok" | "error">("loading");
   const [habits, setHabits] = useState<Habit[]>([]);
   const [msg, setMsg] = useState("");
   const [name, setName] = useState("");
@@ -31,9 +34,18 @@ export default function HabitsPage() {
   const [replacement, setReplacement] = useState("");
 
   async function load() {
-    const res = await fetch("/api/habits");
-    const data = await res.json();
-    if (res.ok) setHabits(data.habits);
+    try {
+      const res = await fetch("/api/habits");
+      const data = await res.json();
+      if (res.ok) {
+          setHabits(data.habits);
+          setLoadState("ok");
+        } else {
+          setLoadState("error");
+        }
+    } catch {
+      setLoadState("error");
+    }
   }
 
   useEffect(() => {
@@ -72,7 +84,7 @@ export default function HabitsPage() {
     <>
       <SectionHeader
         title="Habits"
-        sub="Job 5 — which habit to change, how to change it, and the streak."
+        sub="Which habit to change, how to change it, and your streak."
       />
       {msg && <p className="msg">{msg}</p>}
 
@@ -81,19 +93,16 @@ export default function HabitsPage() {
           label="Habit to change — e.g. late-night scrolling"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Habit to change — e.g. late-night scrolling"
         />
         <Input
           label="Why change it? (optional)"
           value={why}
           onChange={(e) => setWhy(e.target.value)}
-          placeholder="Why change it? (optional)"
         />
         <Input
           label="Replacement habit (optional)"
           value={replacement}
           onChange={(e) => setReplacement(e.target.value)}
-          placeholder="Replacement habit (optional)"
         />
         <Button onClick={addHabit} disabled={!name.trim()}>
           Add habit
@@ -101,7 +110,9 @@ export default function HabitsPage() {
       </Card>
 
       <Card title="My habits" tone="teal">
-        {habits.length === 0 && (
+        {loadState === "loading" && <Skeleton />}
+        {loadState === "error" && <ErrorNotice what="habits" onRetry={load} />}
+        {loadState === "ok" && habits.length === 0 && (
           <EmptyState title="No habits yet" text="Add the first one above." />
         )}
         <ul className="list">

@@ -131,7 +131,7 @@ export default function BriefingPage() {
         </div>
         <div className="card">
           <button className="btn btn-block" onClick={() => { setLoading(true); setError(""); load(); }}>
-            Abar try koro
+            Try again
           </button>
         </div>
       </>
@@ -169,7 +169,7 @@ export default function BriefingPage() {
         {briefing.habits.length === 0 && (
           <div className="empty">
             <p className="empty-title">Kono habit set kora nai ekhono</p>
-            <p className="empty-text">Habits page-e giye prothom habit ta add koro.</p>
+            <p className="empty-text">Add your first habit on the Habits page.</p>
           </div>
         )}
         <ul className="list">
@@ -211,7 +211,7 @@ export default function BriefingPage() {
         {briefing.books.length === 0 && (
           <div className="empty">
             <p className="empty-title">Ekhon kono boi reading-e nai</p>
-            <p className="empty-text">Books page-e giye ekta boi READING koro.</p>
+            <p className="empty-text">Mark a book as Reading on the Books page.</p>
           </div>
         )}
         <ul className="list">
@@ -308,7 +308,7 @@ export default function BriefingPage() {
         {briefing.inbox.length === 0 && (
           <div className="empty">
             <p className="empty-title">Inbox khali</p>
-            <p className="empty-text">Telegram-e kichu pathalei ekhane ashbe.</p>
+            <p className="empty-text">Anything you send to Telegram will show up here.</p>
           </div>
         )}
         <ul className="list">
@@ -327,12 +327,9 @@ export default function BriefingPage() {
       </section>
 
       <p className="foot-note">
-        Briefing ta Vault theke toiri — kono external news ba paid service na <span className="dot">·</span>{" "}
-        Telegram-e pathano hoy shokal 7:30-e
+        Built from your own Vault — no external news, no paid service <span className="dot">·</span>{" "}
+        Sent to Telegram every morning at 7:30 (Dhaka)
       </p>
-      <a className="back-link" href="/">
-        ← Vault home
-      </a>
     </>
   );
 }

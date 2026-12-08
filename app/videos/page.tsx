@@ -12,6 +12,8 @@ import Input from "@/src/components/Input";
 import TagChip from "@/src/components/TagChip";
 import EmptyState from "@/src/components/EmptyState";
 import SectionHeader from "@/src/components/SectionHeader";
+import ErrorNotice from "@/src/components/ErrorNotice";
+import Skeleton from "@/src/components/Skeleton";
 
 type Video = {
   id: string;
@@ -25,6 +27,7 @@ type Video = {
 };
 
 export default function VideosPage() {
+  const [loadState, setLoadState] = useState<"loading" | "ok" | "error">("loading");
   const [videos, setVideos] = useState<Video[]>([]);
   const [msg, setMsg] = useState("");
   const [q, setQ] = useState("");
@@ -35,9 +38,18 @@ export default function VideosPage() {
   const [tags, setTags] = useState("");
 
   async function load(search = "") {
-    const res = await fetch(`/api/videos${search ? `?q=${encodeURIComponent(search)}` : ""}`);
-    const data = await res.json();
-    if (res.ok) setVideos(data.videos);
+    try {
+      const res = await fetch(`/api/videos${search ? `?q=${encodeURIComponent(search)}` : ""}`);
+      const data = await res.json();
+      if (res.ok) {
+          setVideos(data.videos);
+          setLoadState("ok");
+        } else {
+          setLoadState("error");
+        }
+    } catch {
+      setLoadState("error");
+    }
   }
 
   useEffect(() => {
@@ -74,7 +86,7 @@ export default function VideosPage() {
 
   return (
     <>
-      <SectionHeader title="Videos" sub="Job 3 — important videos, never lost, always findable." />
+      <SectionHeader title="Videos" sub="Save important videos, find them again anytime." />
       {msg && <p className="msg">{msg}</p>}
 
       <Card title="Save a video">
@@ -82,31 +94,26 @@ export default function VideosPage() {
           label="Video URL (YouTube link...)"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
-          placeholder="Video URL (YouTube link...)"
         />
         <Input
           label="Title"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="Title"
         />
         <Input
           label="Channel (optional)"
           value={channel}
           onChange={(e) => setChannel(e.target.value)}
-          placeholder="Channel (optional)"
         />
         <Input
           label="Why it matters — one line"
           value={whyMatters}
           onChange={(e) => setWhyMatters(e.target.value)}
-          placeholder="Why it matters — one line"
         />
         <Input
           label="Tags, comma separated (optional)"
           value={tags}
           onChange={(e) => setTags(e.target.value)}
-          placeholder="Tags, comma separated (optional)"
         />
         <Button onClick={addVideo} disabled={!url.trim() || !title.trim() || !whyMatters.trim()}>
           Save video
@@ -120,7 +127,6 @@ export default function VideosPage() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && load(q)}
-            placeholder="Search title, channel or tag..."
           />
           <Button variant="teal" onClick={() => load(q)}>
             Search
@@ -142,7 +148,9 @@ export default function VideosPage() {
             ))}
           </p>
         )}
-        {videos.length === 0 && (
+        {loadState === "loading" && <Skeleton />}
+        {loadState === "error" && <ErrorNotice what="videos" onRetry={load} />}
+        {loadState === "ok" && videos.length === 0 && (
           <EmptyState title="No videos saved yet" text="Save your first video above." />
         )}
         <ul className="list">

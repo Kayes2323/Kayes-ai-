@@ -7,12 +7,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { dhakaToday } from "@/src/lib/dhaka";
 import Card from "@/src/components/Card";
 import Button from "@/src/components/Button";
 import Input from "@/src/components/Input";
 import Textarea from "@/src/components/Textarea";
 import EmptyState from "@/src/components/EmptyState";
 import SectionHeader from "@/src/components/SectionHeader";
+import ErrorNotice from "@/src/components/ErrorNotice";
+import Skeleton from "@/src/components/Skeleton";
 
 type Day = {
   id: string;
@@ -26,13 +29,11 @@ type Day = {
 };
 
 function todayKey(): string {
-  const now = new Date();
-  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-${String(
-    now.getUTCDate(),
-  ).padStart(2, "0")}`;
+  return dhakaToday(); // Asia/Dhaka day, not UTC
 }
 
 export default function DaysPage() {
+  const [loadState, setLoadState] = useState<"loading" | "ok" | "error">("loading");
   const [days, setDays] = useState<Day[]>([]);
   const [msg, setMsg] = useState("");
   const [learnings, setLearnings] = useState("");
@@ -42,9 +43,18 @@ export default function DaysPage() {
   const [mood, setMood] = useState("");
 
   async function load() {
-    const res = await fetch("/api/days");
-    const data = await res.json();
-    if (res.ok) setDays(data.days);
+    try {
+      const res = await fetch("/api/days");
+      const data = await res.json();
+      if (res.ok) {
+          setDays(data.days);
+          setLoadState("ok");
+        } else {
+          setLoadState("error");
+        }
+    } catch {
+      setLoadState("error");
+    }
   }
 
   async function loadToday() {
@@ -89,7 +99,7 @@ export default function DaysPage() {
     <>
       <SectionHeader
         title="Days & Diary"
-        sub="Job 4 — what you learned today, in your own words. Diary is PRIVATE: dashboard only, never Telegram."
+        sub="What you learned today, in your own words. Your diary is private: dashboard only, never Telegram."
       />
       {msg && <p className="msg">{msg}</p>}
 
@@ -118,7 +128,7 @@ export default function DaysPage() {
           value={diary}
           onChange={(e) => setDiary(e.target.value)}
           rows={4}
-          placeholder="Smritilipi — in your own words..."
+          placeholder="In your own words..."
         />
         <Input
           label="Mood (optional)"
@@ -130,7 +140,9 @@ export default function DaysPage() {
       </Card>
 
       <Card title="Past days" tone="teal">
-        {days.length === 0 && (
+        {loadState === "loading" && <Skeleton />}
+        {loadState === "error" && <ErrorNotice what="days" onRetry={load} />}
+        {loadState === "ok" && days.length === 0 && (
           <EmptyState title="No days saved yet" text="Save today above and it will appear here." />
         )}
         <ul className="list">
