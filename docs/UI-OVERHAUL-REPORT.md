@@ -11,7 +11,7 @@ Styling decision: **keep plain CSS** (no Tailwind/shadcn). Reason: $0 rule, zero
 | P1 nav gaps | `src/lib/nav.ts` = single list of the 7 real routes. Phone: bottom nav (5) + "More" (Podcasts, Briefing). Tablet: compact rail. Desktop: 248px sidebar. |
 | P1 light theme | Tokens from the brief in `app/globals.css`; `themeColor` `#F7F9FC`. |
 | P1 layout caps | Content max 560 / 720 / 960 / 1160px; two-column card grid at ≥1280px. |
-| P1 fonts/copy | Manrope removed (Inter + Noto Sans Bengali). Banglish and "Job N" copy replaced with English. |
+| P1 fonts/copy | Manrope removed (Inter + Noto Sans Bengali). "Job N" jargon and most Banglish replaced with English. **The Briefing page headings and the Telegram briefing text (`app/api/briefing/route.ts`) are still Banglish** ("Boi porchho", "Gotokal ki shikhle") — left as is because it is Kayes's personal briefing voice; needs a decision (keep Banglish, or Bangla script / English). |
 | P1 `<a href>` | Home cards use `next/link`; the redundant "← Vault home" links are removed. |
 | P1 components | Added Icon (single inline set; emoji icons removed), Sidebar, ErrorNotice, Skeleton. Duplicate `app/components/BottomNav.tsx` deleted. |
 | P1 disabled button / placeholder=label | Disabled button is a neutral grey with 4.95:1 text; 20 duplicate placeholders removed. |
