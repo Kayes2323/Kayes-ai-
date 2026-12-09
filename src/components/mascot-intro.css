@@ -1,112 +1,194 @@
-/* Opening intro. Light theme tokens from globals.css. Layers (back→front):
-   page wash → mascot still (transformed) → scene effects (.fx) → vignette → caption/progress. */
-.intro {
-  position: fixed; inset: 0; z-index: 200;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
-  padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0));
-  background:
-    radial-gradient(900px 600px at 50% 30%, var(--primary-soft), transparent 70%),
-    radial-gradient(700px 500px at 85% 90%, var(--secondary-soft), transparent 70%),
-    var(--bg);
-  animation: introIn 0.4s ease-out both;
+/* Mascot opening — 2D cutout puppet rig built from master-anchor.webp.
+   Parts live in /public/mascot/rig/. Source frame is 1376x1824 px;
+   every position below is written in those source pixels and scaled by --u. */
+
+.mi-overlay{
+  position:fixed; inset:0; z-index:200;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:20px; padding:24px;
+  background:var(--bg);
+  animation:mi-fade .35s ease both;
 }
-@keyframes introIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mi-fade{from{opacity:0}to{opacity:1}}
 
-.intro-top { width: min(92vw, 560px); display: flex; align-items: center; gap: 12px; }
-.intro-progress { flex: 1; display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; }
-.intro-progress li { flex: 1; height: 4px; border-radius: 4px; background: var(--border); overflow: hidden; }
-.intro-progress li span { display: block; height: 100%; width: 0; background: var(--primary); }
-.intro-progress li.done span { width: 100%; }
-.intro-progress li.now span { width: 100%; animation: introFill linear both; }
-@keyframes introFill { from { width: 0; } to { width: 100%; } }
-.intro-skip { flex: none; }
+.mi-overlay.is-leaving{animation:mi-out .45s ease both}
+@keyframes mi-out{to{opacity:0;transform:scale(1.02)}}
 
-/* Stage: portrait frame sized from viewport height */
-.intro-stage {
-  --h: min(56dvh, 560px);
-  position: relative; overflow: hidden; isolation: isolate;
-  height: var(--h); width: min(calc(var(--h) * 0.75), 92vw);
-  border-radius: 24px; border: 1px solid var(--border);
-  box-shadow: 0 12px 40px rgba(24, 37, 56, 0.14);
-  background: #E9E4DA; /* matches the stills' wall colour while an image loads */
+/* ---------- stage ---------- */
+.mi-stage{
+  position:relative;
+  width:min(88vw,340px);
+  height:var(--H);
+  --H:300px;
+  --u:calc(var(--H) / 1824);
+  display:flex; align-items:flex-end; justify-content:center;
 }
-.intro-figure { position: absolute; inset: 0; animation: introFade 0.5s ease-out both; }
-.intro-img { width: 100%; height: 100%; object-fit: cover; object-position: top center; user-select: none; }
-@keyframes introFade { from { opacity: 0; } to { opacity: 1; } }
-.fx { position: absolute; pointer-events: none; }
-.fx-vignette { inset: 0; background: radial-gradient(120% 90% at 50% 40%, transparent 60%, rgba(24, 37, 56, 0.16)); z-index: 5; }
+@media (min-width:768px){ .mi-stage{ --H:360px; width:min(70vw,400px) } }
 
-.intro-caption { text-align: center; max-width: min(92vw, 560px); min-height: 84px; }
-.intro-caption h2 { font-size: 24px; font-weight: 800; letter-spacing: -0.01em; animation: introRise 0.5s 0.15s ease-out both; }
-.intro-caption p { margin: 4px 0 0; color: var(--muted); font-size: 16px; animation: introRise 0.5s 0.3s ease-out both; }
-@keyframes introRise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.intro-enter { max-width: 420px; animation: introRise 0.5s 0.5s ease-out both; }
+.mi-rig{
+  position:relative;
+  height:var(--H);
+  width:calc(var(--u) * 1376);
+  overflow:hidden;
+  border-radius:14px;
+}
+.mi-plate{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mi-body{position:absolute;inset:0;transition:transform .9s cubic-bezier(.4,0,.2,1)}
+.mi-part{position:absolute;display:block;will-change:transform}
 
-/* ---- Scene 1: walking in (stand-still pose glides + step bob, scenery scrolls) ---- */
-.s-walk .intro-figure { animation: walkIn 1.8s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-.s-walk .intro-img { animation: walkBob 0.55s ease-in-out infinite alternate; transform-origin: 50% 100%; }
-@keyframes walkIn { from { transform: translateX(70%); opacity: 0; } 30% { opacity: 1; } to { transform: none; opacity: 1; } }
-@keyframes walkBob { from { transform: translateY(0) rotate(-0.8deg); } to { transform: translateY(-9px) rotate(0.8deg); } }
-.fx-ground { left: 0; right: 0; bottom: 0; height: 10%; z-index: 2;
-  background: repeating-linear-gradient(90deg, rgba(24, 37, 56, 0.22) 0 28px, transparent 28px 92px);
-  background-size: 92px 3px; background-repeat: repeat-x; background-position: 0 40%;
-  animation: groundScroll 0.9s linear infinite; }
-@keyframes groundScroll { to { background-position: -92px 40%; } }
-.fx-far { left: 0; right: 0; top: 8%; height: 18%; z-index: 0; opacity: 0.5;
-  background: radial-gradient(circle at 20px 60%, var(--secondary-soft) 0 14px, transparent 15px) 0 0 / 120px 100% repeat-x;
-  animation: farScroll 6s linear infinite; }
-@keyframes farScroll { to { background-position: -120px 0; } }
+/* ---------- part placement (source px) ---------- */
+.mi-head  {left:calc(var(--u)*529);top:calc(var(--u)*51);  width:calc(var(--u)*329);z-index:70;
+           transform-origin:calc(var(--u)*161) calc(var(--u)*401)}
+.mi-upper {left:calc(var(--u)*361);top:calc(var(--u)*361); width:calc(var(--u)*659);z-index:50;
+           transform-origin:calc(var(--u)*329) calc(var(--u)*739)}
+.mi-thighL{left:calc(var(--u)*479);top:calc(var(--u)*1099);width:calc(var(--u)*234);z-index:20;
+           transform-origin:calc(var(--u)*139) calc(var(--u)*-14)}
+.mi-thighR{left:calc(var(--u)*675);top:calc(var(--u)*1099);width:calc(var(--u)*233);z-index:20;
+           transform-origin:calc(var(--u)*73)  calc(var(--u)*-14)}
+.mi-shinL {left:calc(var(--u)*433);top:calc(var(--u)*1356);width:calc(var(--u)*280);z-index:10;
+           transform-origin:calc(var(--u)*155) calc(var(--u)*49)}
+.mi-shinR {left:calc(var(--u)*675);top:calc(var(--u)*1356);width:calc(var(--u)*253);z-index:10;
+           transform-origin:calc(var(--u)*93)  calc(var(--u)*49)}
 
-/* ---- Scene 2 & 6: hi (wave sway + speech bubble) ---- */
-.s-hi .intro-img, .s-finale .intro-img { animation: waveSway 1.1s ease-in-out infinite alternate; transform-origin: 50% 95%; }
-@keyframes waveSway { from { transform: rotate(-1.2deg) scale(1); } to { transform: rotate(1.2deg) scale(1.012); } }
-.fx-bubble { right: 6%; top: 6%; z-index: 4; background: var(--surface); color: var(--text);
-  padding: 8px 14px; border-radius: 16px 16px 16px 4px; font-weight: 800; font-size: 18px;
-  box-shadow: 0 6px 20px rgba(24, 37, 56, 0.18); animation: pop 0.5s 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) both; transform-origin: 0 100%; }
-@keyframes pop { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.mi-shadow{
+  position:absolute;z-index:5;
+  left:calc(var(--u)*470);top:calc(var(--u)*1762);
+  width:calc(var(--u)*440);height:calc(var(--u)*60);
+  background:radial-gradient(ellipse at center,rgba(24,37,56,.26),rgba(24,37,56,0) 70%);
+  transition:opacity .6s ease,transform .9s cubic-bezier(.4,0,.2,1);
+}
 
-/* ---- Scene 3: breathe (slow scale, expanding rings, in/out label) ---- */
-.s-breathe .intro-img { animation: breathe 6s ease-in-out infinite; transform-origin: 50% 100%; }
-@keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
-.fx-rings { inset: 0; z-index: 3; display: grid; place-items: center; }
-.fx-rings i { position: absolute; width: 36%; aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--secondary); opacity: 0;
-  animation: ring 6s ease-out infinite; }
-.fx-rings i:nth-child(2) { animation-delay: 2s; } .fx-rings i:nth-child(3) { animation-delay: 4s; }
-@keyframes ring { 0% { transform: scale(0.6); opacity: 0.55; } 100% { transform: scale(3); opacity: 0; } }
-.fx-breath { left: 50%; bottom: 7%; transform: translateX(-50%); z-index: 4; font-weight: 800; color: #fff;
-  background: var(--secondary); border-radius: 999px; padding: 4px 16px; min-width: 76px; text-align: center; height: 32px; overflow: hidden; }
-.fx-breath span { position: absolute; inset: 0; display: grid; place-items: center; animation: label 6s infinite; }
-.fx-breath span:nth-child(2) { animation-delay: -3s; }
-@keyframes label { 0%, 45% { opacity: 1; } 50%, 95% { opacity: 0; } 100% { opacity: 1; } }
+/* ---------- walk cycle (period .92s) ---------- */
+@keyframes mi-bob{0%,50%,100%{translate:0 0}22%,72%{translate:0 calc(var(--u)*-11)}}
+@keyframes mi-hd {0%,50%,100%{rotate:0deg}25%{rotate:-1.4deg}75%{rotate:1.4deg}}
+@keyframes mi-sway{0%,50%,100%{rotate:0deg}25%{rotate:1.6deg}75%{rotate:-1.6deg}}
+@keyframes mi-thigh{
+  0%  {transform:scaleY(1)   rotate(0deg)}
+  22% {transform:scaleY(1.03)rotate(0deg)}
+  40% {transform:scaleY(.96) rotate(1deg)}
+  52% {transform:scaleY(.84) rotate(2.5deg)}
+  64% {transform:scaleY(.86) rotate(1deg)}
+  82% {transform:scaleY(.95) rotate(-1.5deg)}
+  100%{transform:scaleY(1)   rotate(0deg)}
+}
+@keyframes mi-shin{
+  0%  {transform:translateY(0) rotate(0deg) scaleY(1)}
+  22% {transform:translateY(calc(var(--u)*10))  rotate(0deg)   scaleY(1)}
+  40% {transform:translateY(calc(var(--u)*-13)) rotate(-9deg)  scaleY(.96)}
+  52% {transform:translateY(calc(var(--u)*-51)) rotate(-16deg) scaleY(.88)}
+  64% {transform:translateY(calc(var(--u)*-45)) rotate(-7deg)  scaleY(.9)}
+  82% {transform:translateY(calc(var(--u)*-16)) rotate(-2deg)  scaleY(.96)}
+  100%{transform:translateY(0) rotate(0deg) scaleY(1)}
+}
 
-/* ---- Scene 4: music (head-bob to ~120bpm, equalizer, floating notes) ---- */
-.s-music .intro-img { animation: headBob 0.5s ease-in-out infinite alternate; transform-origin: 50% 25%; }
-@keyframes headBob { from { transform: rotate(-1.1deg) translateY(0); } to { transform: rotate(1.1deg) translateY(-3px); } }
-.fx-eq { left: 6%; bottom: 6%; z-index: 4; display: flex; align-items: flex-end; gap: 4px; height: 44px; }
-.fx-eq i { width: 6px; height: 100%; border-radius: 3px; background: var(--primary); transform-origin: bottom; animation: eq 0.6s ease-in-out infinite alternate; }
-.fx-eq i:nth-child(2) { animation-delay: -0.2s; } .fx-eq i:nth-child(3) { animation-delay: -0.4s; }
-.fx-eq i:nth-child(4) { animation-delay: -0.1s; } .fx-eq i:nth-child(5) { animation-delay: -0.3s; }
-@keyframes eq { from { transform: scaleY(0.2); } to { transform: scaleY(1); } }
-.fx-notes { right: 6%; top: 10%; bottom: 20%; width: 18%; z-index: 4; }
-.fx-notes b { position: absolute; bottom: 0; left: 0; font-size: 26px; color: var(--primary); opacity: 0; animation: note 3s ease-out infinite; }
-.fx-notes b:nth-child(2) { left: 45%; animation-delay: 0.7s; color: var(--secondary); }
-.fx-notes b:nth-child(3) { left: 15%; animation-delay: 1.5s; } .fx-notes b:nth-child(4) { left: 60%; animation-delay: 2.2s; color: var(--secondary); }
-@keyframes note { 0% { transform: translateY(0) rotate(-8deg); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(-160px) rotate(10deg); opacity: 0; } }
+.mi-stage[data-walking="1"] .mi-head  {animation:mi-bob .92s linear infinite,mi-hd .92s ease-in-out infinite}
+.mi-stage[data-walking="1"] .mi-upper {animation:mi-bob .92s linear infinite,mi-sway .92s ease-in-out infinite}
+.mi-stage[data-walking="1"] .mi-thighL{animation:mi-bob .92s linear infinite,mi-thigh .92s linear infinite}
+.mi-stage[data-walking="1"] .mi-shinL {animation:mi-bob .92s linear infinite,mi-shin  .92s linear infinite}
+.mi-stage[data-walking="1"] .mi-thighR{animation:mi-bob .92s linear infinite,mi-thigh .92s linear infinite;animation-delay:0s,-.46s}
+.mi-stage[data-walking="1"] .mi-shinR {animation:mi-bob .92s linear infinite,mi-shin  .92s linear infinite;animation-delay:0s,-.46s}
 
-/* ---- Scene 5: work (subtle typing jitter, code lines drawing in) ---- */
-.s-work .intro-img { animation: typing 0.22s ease-in-out infinite alternate; transform-origin: 50% 100%; }
-@keyframes typing { from { transform: translateY(0); } to { transform: translateY(-1.5px); } }
-.fx-code { left: 6%; top: 5%; width: 34%; z-index: 4; display: grid; gap: 7px; padding: 10px; border-radius: 12px;
-  background: rgba(255, 255, 255, 0.82); border: 1px solid var(--border); }
-.fx-code i { display: block; height: 6px; border-radius: 3px; background: var(--primary); width: 0; animation: line 1.6s ease-out forwards; }
-.fx-code i:nth-child(1) { --w: 80%; animation-delay: 0.2s; } .fx-code i:nth-child(2) { --w: 55%; background: var(--secondary); animation-delay: 0.7s; }
-.fx-code i:nth-child(3) { --w: 70%; animation-delay: 1.2s; } .fx-code i:nth-child(4) { --w: 40%; background: var(--accent); animation-delay: 1.7s; }
-.fx-code u { display: block; width: 6px; height: 12px; background: var(--text); animation: blink 0.9s steps(1) infinite; }
-@keyframes line { to { width: var(--w); } }
-@keyframes blink { 50% { opacity: 0; } }
+/* travel across the stage while walking */
+.mi-stage[data-phase="walk"] .mi-rig{animation:mi-travel 6s cubic-bezier(.33,0,.5,1) both}
+@keyframes mi-travel{from{transform:translateX(-78%)}to{transform:translateX(0)}}
 
-/* Reduced motion: the global rule in globals.css stops animations; keep content visible */
-@media (prefers-reduced-motion: reduce) {
-  .intro, .intro-figure, .intro-caption h2, .intro-caption p, .intro-enter, .fx-bubble { opacity: 1 !important; transform: none !important; }
-  .fx-ground, .fx-far, .fx-rings, .fx-notes, .fx-eq { display: none; }
+/* ---------- standing breath ---------- */
+@keyframes mi-breathe{0%,100%{translate:0 0}50%{translate:0 calc(var(--u)*-9)}}
+@keyframes mi-breathe-sm{0%,100%{translate:0 0}50%{translate:0 calc(var(--u)*-5)}}
+.mi-stage[data-breathe="1"] .mi-upper{animation:mi-breathe 3.4s ease-in-out infinite}
+.mi-stage[data-breathe="1"] .mi-head {animation:mi-breathe 3.4s ease-in-out infinite}
+
+/* ---------- seated ---------- */
+.mi-stage[data-seated="1"] .mi-body{transform:translateY(calc(var(--u)*520))}
+.mi-stage[data-seated="1"] .mi-shadow{opacity:0}
+
+.mi-mat{
+  position:absolute;z-index:40;left:-3%;right:-3%;bottom:0;height:34%;
+  border-radius:46% 46% 0 0 / 22% 22% 0 0;
+  background:linear-gradient(var(--secondary-soft),#CFE7E3);
+  box-shadow:0 -6px 18px rgba(24,37,56,.10);
+  transform:translateY(102%);
+  transition:transform .9s cubic-bezier(.4,0,.2,1);
+}
+.mi-stage[data-seated="1"] .mi-mat{transform:translateY(0)}
+
+/* a low desk for the laptop scene, drawn on the stage (never on the mascot) */
+.mi-desk{
+  position:absolute;z-index:45;left:-6%;right:-6%;bottom:0;height:26%;
+  border-radius:12px 12px 0 0;
+  background:linear-gradient(#EAF0FF,#D7E2FB);
+  box-shadow:0 -6px 18px rgba(24,37,56,.10);
+  transform:translateY(104%);
+  opacity:0;visibility:hidden;
+  transition:transform .8s cubic-bezier(.4,0,.2,1),opacity .3s ease,visibility 0s linear .8s;
+  display:flex;align-items:flex-start;justify-content:center;
+}
+.mi-stage[data-desk="1"] .mi-desk{transform:translateY(0);opacity:1;visibility:visible;transition:transform .8s cubic-bezier(.4,0,.2,1),opacity .3s ease,visibility 0s}
+.mi-laptop{
+  margin-top:-7%;width:34%;aspect-ratio:16/10;border-radius:3px 3px 1px 1px;
+  background:linear-gradient(#4A74E0,#2A4CA8);
+  border:2px solid #24449B;border-bottom-width:4px;
+  box-shadow:0 3px 8px rgba(24,37,56,.20);
+}
+.mi-laptop::after{
+  content:"";display:block;position:relative;top:100%;left:-12%;
+  width:124%;height:5px;border-radius:0 0 4px 4px;background:#24449B;
+}
+
+/* music notes — stage decoration, the mascot image is never altered */
+.mi-notes{position:absolute;inset:0;z-index:60;pointer-events:none}
+.mi-note{
+  position:absolute;font-size:26px;font-weight:700;color:var(--secondary);opacity:0;
+  animation:mi-note 2.6s ease-in-out infinite;
+}
+@keyframes mi-note{
+  0%{opacity:0;transform:translateY(0) scale(.7)}
+  18%{opacity:.85}
+  100%{opacity:0;transform:translateY(-70px) translateX(14px) scale(1.05)}
+}
+.mi-note:nth-child(1){left:16%;top:40%;animation-delay:0s}
+.mi-note:nth-child(2){left:72%;top:44%;animation-delay:.85s}
+.mi-note:nth-child(3){left:26%;top:34%;animation-delay:1.7s}
+
+/* ---------- caption ---------- */
+.mi-caption{text-align:center;max-width:420px;min-height:84px}
+.mi-title{
+  margin:0;font-size:22px;line-height:1.3;font-weight:700;color:var(--text);
+  animation:mi-rise .45s ease both;
+}
+.mi-sub{
+  margin:6px 0 0;font-size:15px;line-height:1.55;color:var(--muted);
+  animation:mi-rise .45s .08s ease both;
+}
+@keyframes mi-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+.mi-dots{list-style:none;margin:0;padding:0;display:flex;gap:6px;justify-content:center}
+.mi-dot{width:6px;height:6px;border-radius:50%;background:var(--border)}
+.mi-dot.is-on{background:var(--primary)}
+
+.mi-actions{display:flex;gap:10px;align-items:center}
+.mi-skip{
+  background:none;border:1px solid var(--control-border);color:var(--muted);
+  border-radius:999px;padding:8px 18px;font:inherit;font-size:14px;cursor:pointer;
+}
+.mi-skip:hover{color:var(--text);border-color:var(--text)}
+.mi-enter{
+  background:var(--primary);color:#fff;border:0;border-radius:999px;
+  padding:12px 26px;font:inherit;font-size:15px;font-weight:600;cursor:pointer;
+  animation:mi-rise .4s ease both;
+}
+
+@media (prefers-reduced-motion:reduce){
+  .mi-overlay,.mi-title,.mi-sub,.mi-enter{animation:none}
+  .mi-stage[data-walking="1"] .mi-head,
+  .mi-stage[data-walking="1"] .mi-upper,
+  .mi-stage[data-walking="1"] .mi-thighL,
+  .mi-stage[data-walking="1"] .mi-thighR,
+  .mi-stage[data-walking="1"] .mi-shinL,
+  .mi-stage[data-walking="1"] .mi-shinR,
+  .mi-stage[data-breathe="1"] .mi-upper,
+  .mi-stage[data-breathe="1"] .mi-head,
+  .mi-stage[data-phase="walk"] .mi-rig,
+  .mi-note{animation:none}
+  .mi-body,.mi-mat,.mi-desk,.mi-shadow{transition:none}
 }

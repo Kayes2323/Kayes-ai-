@@ -1,25 +1,48 @@
-// Opening welcome: ~30s, 6 scenes. Uses ONLY the approved mascot stills
-// (never edited or overlaid on the figure): motion = transform on the image,
-// plus separate decorative layers around it. Skippable, once per Dhaka day,
-// reduced-motion = one static card. No audio, no network, no dependencies.
+// Opening welcome (~30s). The mascot is a 2D cutout puppet rig cut from the
+// approved master anchor: head / torso / 2 thighs / 2 shins over a background
+// plate taken from the same photo. The approved files in /public/mascot are
+// never edited; the rig lives in /public/mascot/rig. Legs are animated with a
+// real walk cycle (hip swing + knee bend + foot lift). Props (mat, desk,
+// laptop, notes) are drawn on the stage, never on the figure.
+// Skippable, once per Dhaka day, reduced motion = one static card. No audio,
+// no network, no dependencies.
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import "./mascot-intro.css";
 import { dhakaToday } from "@/src/lib/dhaka";
 
-type SceneId = "walk" | "hi" | "breathe" | "music" | "work" | "finale";
-type Scene = { id: SceneId; img: string; ms: number; title: string; sub: string };
+type PhaseId = "walk" | "greet" | "sit" | "music" | "work" | "finale";
+type Phase = {
+  id: PhaseId;
+  ms: number;
+  title: string;
+  sub: string;
+  walking?: boolean;
+  seated?: boolean;
+  desk?: boolean;
+  notes?: boolean;
+};
 
-const SCENES: Scene[] = [
-  { id: "walk", img: "/mascot/master-anchor.webp", ms: 5000, title: "Walking in with a clear mind", sub: "মাথা পরিষ্কার, মন শান্ত।" },
-  { id: "hi", img: "/mascot/poses/welcome.webp", ms: 5000, title: "Hi, Kayes!", sub: "আজ আবার নতুন করে শুরু করি।" },
-  { id: "breathe", img: "/mascot/master-anchor.webp", ms: 6000, title: "Breathe in… breathe out…", sub: "এক মিনিট থামো, তারপর শেখো।" },
-  { id: "music", img: "/mascot/expressions/listening.webp", ms: 5000, title: "Music on. Focus mode.", sub: "গান চলছে, মনে ফোকাস।" },
-  { id: "work", img: "/mascot/poses/working.webp", ms: 5000, title: "Laptop open. Let's build.", sub: "আজকের কাজ, আজই।" },
-  { id: "finale", img: "/mascot/poses/welcome.webp", ms: 4000, title: "", sub: "স্বাগতম! তোমার Vault তৈরি।" },
+const PHASES: Phase[] = [
+  { id: "walk",   ms: 6000, walking: true,              title: "হাঁটতে হাঁটতে আসছি…", sub: "Walking in — one step at a time." },
+  { id: "greet",  ms: 4500,                             title: "Hi, Kayes! 👋",        sub: "আজকের দিনটা শুরু করা যাক।" },
+  { id: "sit",    ms: 6500, seated: true,               title: "একটু বসি, শ্বাস নিই…", sub: "Breathe in… breathe out." },
+  { id: "music",  ms: 5000, seated: true, notes: true,  title: "গান চলছে, ফোকাস অন।",  sub: "Music on. Focus mode." },
+  { id: "work",   ms: 5000, seated: true, desk: true,   title: "ল্যাপটপ খুলে কাজ শুরু।", sub: "Laptop open. Let's build." },
+  { id: "finale", ms: 3000,                             title: "",                      sub: "তোমার Vault তৈরি।" },
 ];
+
 const STORAGE_KEY = "kayes-intro-seen";
+const RIG = "/mascot/rig";
+const PARTS = [
+  { k: "upper",  src: "upper.webp"  },
+  { k: "thighL", src: "thighL.webp" },
+  { k: "thighR", src: "thighR.webp" },
+  { k: "shinL",  src: "shinL.webp"  },
+  { k: "shinR",  src: "shinR.webp"  },
+  { k: "head",   src: "head.webp"   },
+] as const;
 
 function greeting(): string {
   const h = Number(
@@ -29,43 +52,6 @@ function greeting(): string {
   if (h >= 12 && h < 17) return "Good afternoon";
   if (h >= 17 && h < 21) return "Good evening";
   return "Hello";
-}
-
-function Effects({ id }: { id: SceneId }) {
-  switch (id) {
-    case "walk":
-      return (
-        <>
-          <div className="fx fx-far" />
-          <div className="fx fx-ground" />
-        </>
-      );
-    case "hi":
-    case "finale":
-      return (
-        <div className="fx fx-bubble" aria-hidden="true">
-          {id === "hi" ? "Hi, Kayes!" : "Welcome back!"}
-        </div>
-      );
-    case "breathe":
-      return (
-        <>
-          <div className="fx fx-rings" aria-hidden="true"><i /><i /><i /></div>
-          <div className="fx fx-breath" aria-hidden="true"><span>in</span><span>out</span></div>
-        </>
-      );
-    case "music":
-      return (
-        <>
-          <div className="fx fx-eq" aria-hidden="true"><i /><i /><i /><i /><i /></div>
-          <div className="fx fx-notes" aria-hidden="true"><b>♪</b><b>♫</b><b>♪</b><b>♫</b></div>
-        </>
-      );
-    case "work":
-      return (
-        <div className="fx fx-code" aria-hidden="true"><i /><i /><i /><i /><u /></div>
-      );
-  }
 }
 
 export default function MascotIntro() {
@@ -84,11 +70,10 @@ export default function MascotIntro() {
     hello.current = greeting();
     const rm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setReduced(rm);
-    setI(rm ? SCENES.length - 1 : 0);
+    setI(rm ? PHASES.length - 1 : 0);
     setOpen(true);
   }, []);
 
-  // Decide on mount (once per Dhaka day) + replay event
   useEffect(() => {
     let seen: string | null = null;
     try { seen = localStorage.getItem(STORAGE_KEY); } catch { /* ignore */ }
@@ -97,20 +82,12 @@ export default function MascotIntro() {
     return () => window.removeEventListener("kayes:replay-intro", start);
   }, [start]);
 
-  // Scene timer
   useEffect(() => {
-    if (!open || reduced || i >= SCENES.length - 1) return;
-    const t = setTimeout(() => setI((n) => n + 1), SCENES[i].ms);
+    if (!open || reduced || i >= PHASES.length - 1) return;
+    const t = setTimeout(() => setI((n) => n + 1), PHASES[i].ms);
     return () => clearTimeout(t);
   }, [open, reduced, i]);
 
-  // Preload next image
-  useEffect(() => {
-    if (!open) return;
-    SCENES.slice(i, i + 2).forEach((s) => { const im = new Image(); im.src = s.img; });
-  }, [open, i]);
-
-  // Modal behaviour: focus, Esc, inert background
   useEffect(() => {
     if (!open) return;
     const bg = Array.from(document.querySelectorAll<HTMLElement>(".sidebar, .topbar, #main, .bottom-nav"));
@@ -124,51 +101,74 @@ export default function MascotIntro() {
     };
   }, [open, finish]);
 
-  // Keep keyboard focus inside the dialog when Skip is replaced by Enter
   useEffect(() => {
-    if (open && i === SCENES.length - 1) skipRef.current?.focus();
+    if (open && i === PHASES.length - 1) skipRef.current?.focus();
   }, [open, i]);
 
   if (!open) return null;
-  const s = SCENES[i];
-  const last = i === SCENES.length - 1;
-  const title = last ? `${hello.current}, Kayes.` : s.title;
+
+  const p = PHASES[i];
+  const last = i === PHASES.length - 1;
+  const title = last ? `${hello.current}, Kayes.` : p.title;
 
   return (
-    <div className="intro" role="dialog" aria-modal="true" aria-label="Welcome to KAYES AI">
-      <div className="intro-top">
-        <ol className="intro-progress" aria-hidden="true">
-          {SCENES.map((sc, n) => (
-            <li key={sc.id} className={n < i ? "done" : n === i ? "now" : ""}>
-              <span style={n === i && !reduced && !last ? { animationDuration: `${sc.ms}ms` } : undefined} />
-            </li>
-          ))}
-        </ol>
-        {!last && (
-          <button ref={skipRef} type="button" className="btn btn-ghost btn-sm intro-skip" onClick={finish}>
+    <div className="mi-overlay" role="dialog" aria-modal="true" aria-label="Welcome to KAYES AI">
+      <div
+        className="mi-stage"
+        data-phase={p.id}
+        data-walking={p.walking && !reduced ? "1" : undefined}
+        data-breathe={!p.walking && !reduced ? "1" : undefined}
+        data-seated={p.seated ? "1" : undefined}
+        data-desk={p.desk ? "1" : undefined}
+      >
+        <div className="mi-rig">
+          <img className="mi-plate" src={`${RIG}/plate.webp`} alt="" draggable={false} />
+          <div className="mi-shadow" aria-hidden="true" />
+          <div className="mi-body">
+            {PARTS.map((part) => (
+              <img
+                key={part.k}
+                className={`mi-part mi-${part.k}`}
+                src={`${RIG}/${part.src}`}
+                alt=""
+                draggable={false}
+              />
+            ))}
+          </div>
+          <div className="mi-mat" aria-hidden="true" />
+          <div className="mi-desk" aria-hidden="true"><div className="mi-laptop" /></div>
+          {p.notes && !reduced && (
+            <div className="mi-notes" aria-hidden="true">
+              <span className="mi-note">♪</span>
+              <span className="mi-note">♫</span>
+              <span className="mi-note">♪</span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="mi-caption" role="status" aria-live="polite">
+        <h2 className="mi-title" key={`t${i}`}>{title}</h2>
+        <p className="mi-sub" key={`s${i}`} lang="bn">{p.sub}</p>
+      </div>
+
+      <ol className="mi-dots" aria-hidden="true">
+        {PHASES.map((ph, n) => (
+          <li key={ph.id} className={`mi-dot${n === i ? " is-on" : ""}`} />
+        ))}
+      </ol>
+
+      <div className="mi-actions">
+        {last ? (
+          <button ref={skipRef} type="button" className="mi-enter" onClick={finish}>
+            Enter your Vault
+          </button>
+        ) : (
+          <button ref={skipRef} type="button" className="mi-skip" onClick={finish}>
             Skip
           </button>
         )}
       </div>
-
-      <div className={`intro-stage s-${s.id}`} key={s.id}>
-        <div className="intro-figure">
-          <img src={s.img} alt="" className="intro-img" width={1376} height={1824} draggable={false} />
-        </div>
-        <Effects id={s.id} />
-        <div className="fx fx-vignette" />
-      </div>
-
-      <div className="intro-caption" role="status" aria-live="polite">
-        <h2>{title}</h2>
-        <p lang="bn">{s.sub}</p>
-      </div>
-
-      {last && (
-        <button ref={skipRef} type="button" className="btn btn-block intro-enter" onClick={finish}>
-          Enter your Vault
-        </button>
-      )}
     </div>
   );
 }
