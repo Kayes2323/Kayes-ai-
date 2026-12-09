@@ -158,6 +158,9 @@ export default function Home() {
           <h1 className="hero-greeting">Welcome back, Kayes</h1>
           <p className="hero-date">{dhakaDate()}</p>
           <p className="hero-line">What did you learn today? Save it before it slips away.</p>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => window.dispatchEvent(new Event("kayes:replay-intro"))}>
+            Replay welcome
+          </button>
         </div>
       </section>
 

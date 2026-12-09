@@ -5,6 +5,7 @@ import { Inter, Noto_Sans_Bengali } from "next/font/google";
 import "./globals.css";
 import BottomNav from "@/src/components/BottomNav";
 import Sidebar from "@/src/components/Sidebar";
+import MascotIntro from "@/src/components/MascotIntro";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -50,6 +51,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <div className="shell">{children}</div>
         </main>
         <BottomNav />
+        <MascotIntro />
       </body>
     </html>
   );
