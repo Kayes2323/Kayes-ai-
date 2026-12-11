@@ -12,6 +12,7 @@
 //
 // Auth: requires the owner's Firebase ID token (Authorization: Bearer <idToken>).
 // Backend: Firestore `inboxEntries`, with searchKeywords for search.
+import { safe } from "@/lib/safe";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwner } from "@/lib/auth";
 import { COL, col, readJson, shape, stamp, tokenize } from "@/lib/db";
@@ -22,7 +23,7 @@ const VALID_SOURCES = ["TELEGRAM", "CHAT", "VOICE", "DASHBOARD"] as const;
 const VALID_PRIVACY = ["PUBLIC", "PRIVATE"] as const;
 const VALID_ENTRY_TYPES = ["BOOK_NOTE", "VIDEO", "PODCAST", "IDEA", "DAY", "HABIT_CHECK"] as const;
 
-export async function POST(req: NextRequest) {
+async function POST_impl(req: NextRequest) {
   const denied = await requireOwner(req);
   if (denied) return denied;
 
@@ -72,3 +73,5 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json(shape(ref.id, data), { status: 201 });
 }
+
+export const POST = safe(POST_impl);

@@ -5,6 +5,7 @@
 // The diary is PRIVATE — dashboard only, never Telegram, never a cloud AI.
 // Arrays replace the stored ones (they are the day's full list, not an append).
 // Backend: Firestore `dayEntries`; the document id IS the date, so one day = one doc.
+import { safe } from "@/lib/safe";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwner } from "@/lib/auth";
 import { COL, col, nowIso, parseDay, readJson, shape, stamp, tokenize, toApi, type Doc } from "@/lib/db";
@@ -25,7 +26,7 @@ async function withBook(day: Doc): Promise<Doc> {
   return { ...day, book: b ? { id: b.id, title: b.title } : null };
 }
 
-export async function GET(req: NextRequest) {
+async function GET_impl(req: NextRequest) {
   const denied = await requireOwner(req);
   if (denied) return denied;
 
@@ -41,7 +42,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ days });
 }
 
-export async function POST(req: NextRequest) {
+async function POST_impl(req: NextRequest) {
   const denied = await requireOwner(req);
   if (denied) return denied;
 
@@ -83,3 +84,6 @@ export async function POST(req: NextRequest) {
   await ref.set(merged);
   return NextResponse.json({ day: shape(date, merged) });
 }
+
+export const GET = safe(GET_impl);
+export const POST = safe(POST_impl);

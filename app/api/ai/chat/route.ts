@@ -1,12 +1,13 @@
 // POST /api/ai/chat { message, history?: [{role,text}], usePublicNotes?: boolean }
 // Stateless: nothing from the conversation is stored. See lib/ai.ts for the privacy rules.
+import { safe } from "@/lib/safe";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwner } from "@/lib/auth";
 import { readJson } from "@/lib/db";
 import { SYSTEM_PROMPT, generate, publicNotes, dailyLimit, type Turn } from "@/lib/ai";
 import { aiErrorResponse } from "@/lib/ai-http";
 
-export async function POST(req: NextRequest) {
+async function POST_impl(req: NextRequest) {
   const denied = await requireOwner(req);
   if (denied) return denied;
   const b = await readJson(req);
@@ -34,3 +35,5 @@ export async function POST(req: NextRequest) {
     return aiErrorResponse(e);
   }
 }
+
+export const POST = safe(POST_impl);

@@ -4,6 +4,7 @@
 //   planStatus: PLANNED | DOING | DONE (defaults to PLANNED).
 // Podcasts are PUBLIC content — the show/episode metadata may be summarised
 // by a free cloud model later, but Kayes's own implementation plan stays private.
+import { safe } from "@/lib/safe";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwner } from "@/lib/auth";
 import { COL, col, listAll, readJson, shape, stamp, tokenize } from "@/lib/db";
@@ -19,14 +20,14 @@ function cleanStrings(value: unknown): string[] {
     .slice(0, 50);
 }
 
-export async function GET(req: NextRequest) {
+async function GET_impl(req: NextRequest) {
   const denied = await requireOwner(req);
   if (denied) return denied;
   const podcasts = await listAll(COL.podcasts, { orderBy: "createdAt", dir: "desc", limit: 100 });
   return NextResponse.json({ podcasts });
 }
 
-export async function POST(req: NextRequest) {
+async function POST_impl(req: NextRequest) {
   const denied = await requireOwner(req);
   if (denied) return denied;
 
@@ -55,3 +56,6 @@ export async function POST(req: NextRequest) {
   const ref = await col(COL.podcasts).add(data);
   return NextResponse.json({ podcast: shape(ref.id, data) }, { status: 201 });
 }
+
+export const GET = safe(GET_impl);
+export const POST = safe(POST_impl);

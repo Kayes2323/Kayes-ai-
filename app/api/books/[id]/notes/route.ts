@@ -1,12 +1,13 @@
 // POST /api/books/[id]/notes — save a page-wise note: { page, text }.
 // Book notes are PRIVATE (LOCAL ONLY per FINAL-DECISION.md) — dashboard only.
 // Saving a note past the current page also moves currentPage forward.
+import { safe } from "@/lib/safe";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwner } from "@/lib/auth";
 import { COL, col, nowIso, readJson, shape, stamp, tokenize } from "@/lib/db";
 import { adminDb } from "@/lib/firebase-admin";
 
-export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function POST_impl(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const denied = await requireOwner(req);
   if (denied) return denied;
   const { id } = await params;
@@ -35,3 +36,5 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   return NextResponse.json({ note: shape(noteRef.id, data) }, { status: 201 });
 }
+
+export const POST = safe(POST_impl);

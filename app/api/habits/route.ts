@@ -3,6 +3,7 @@
 //   { name, why?, replacement? } — the replacement habit is the "how to change it".
 // Streak = consecutive days ending today (Dhaka) (or yesterday, if today is not
 // checked yet) with done=true. Computed here from habitChecks — never stored, never stale.
+import { safe } from "@/lib/safe";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwner } from "@/lib/auth";
 import { COL, col, dhakaDay, listAll, listWhereEq, readJson, shape, sortBy, stamp, type Doc } from "@/lib/db";
@@ -19,7 +20,7 @@ function computeStreak(doneDates: Set<string>, todayKey: string): number {
   return streak;
 }
 
-export async function GET(req: NextRequest) {
+async function GET_impl(req: NextRequest) {
   const denied = await requireOwner(req);
   if (denied) return denied;
 
@@ -47,7 +48,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ habits: result });
 }
 
-export async function POST(req: NextRequest) {
+async function POST_impl(req: NextRequest) {
   const denied = await requireOwner(req);
   if (denied) return denied;
 
@@ -66,3 +67,6 @@ export async function POST(req: NextRequest) {
   const ref = await col(COL.habits).add(data);
   return NextResponse.json({ habit: shape(ref.id, data) }, { status: 201 });
 }
+
+export const GET = safe(GET_impl);
+export const POST = safe(POST_impl);

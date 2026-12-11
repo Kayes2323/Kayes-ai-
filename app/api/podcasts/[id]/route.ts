@@ -1,13 +1,14 @@
 // PATCH /api/podcasts/[id] — { planStatus?, keyLearnings?, implementPlan? }.
 // planStatus: PLANNED | DOING | DONE — this is how Kayes tracks whether the
 // lesson from an episode is actually being lived, not just saved.
+import { safe } from "@/lib/safe";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwner } from "@/lib/auth";
 import { COL, col, nowIso, readJson, tokenize, toApi } from "@/lib/db";
 
 const PLAN_STATUSES = ["PLANNED", "DOING", "DONE"] as const;
 
-export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function PATCH_impl(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const denied = await requireOwner(req);
   if (denied) return denied;
   const { id } = await params;
@@ -46,3 +47,5 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   });
   return NextResponse.json({ podcast: toApi(await ref.get()) });
 }
+
+export const PATCH = safe(PATCH_impl);

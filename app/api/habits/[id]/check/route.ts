@@ -2,11 +2,12 @@
 // Upsert on (habitId, date) — the check document id is `${habitId}_${date}`, so
 // tapping again the same day corrects the entry, it never creates a duplicate.
 // Weekly review reads these rows.
+import { safe } from "@/lib/safe";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwner } from "@/lib/auth";
 import { COL, col, nowIso, parseDay, readJson, shape, stamp } from "@/lib/db";
 
-export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function POST_impl(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const denied = await requireOwner(req);
   if (denied) return denied;
   const { id } = await params;
@@ -30,3 +31,5 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   await ref.set(data);
   return NextResponse.json({ check: shape(ref.id, data) });
 }
+
+export const POST = safe(POST_impl);

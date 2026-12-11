@@ -2,6 +2,8 @@
 // Firebase ID token. Same signature as fetch so call sites stay unchanged.
 import { clientAuth } from "@/lib/firebase";
 
+export let lastApiError = "";
+
 export async function apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
   const user = clientAuth().currentUser;
   if (!user) {
@@ -13,5 +15,10 @@ export async function apiFetch(input: string, init: RequestInit = {}): Promise<R
   const token = await user.getIdToken();
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${token}`);
-  return fetch(input, { ...init, headers });
+  const res = await fetch(input, { ...init, headers });
+  if (!res.ok) {
+    const body = await res.clone().json().catch(() => null);
+    lastApiError = `${res.status}: ${body?.error ?? res.statusText}`;
+  }
+  return res;
 }

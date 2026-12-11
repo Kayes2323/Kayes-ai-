@@ -1,11 +1,12 @@
 // GET /api/export — the owner's whole vault as one JSON download (data control).
 // Owner token only. Includes PRIVATE data on purpose: it goes to the owner's own
 // device and nowhere else.
+import { safe } from "@/lib/safe";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwner } from "@/lib/auth";
 import { COL, col, shape } from "@/lib/db";
 
-export async function GET(req: NextRequest) {
+async function GET_impl(req: NextRequest) {
   const denied = await requireOwner(req);
   if (denied) return denied;
   try {
@@ -26,3 +27,5 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Export failed." }, { status: 500 });
   }
 }
+
+export const GET = safe(GET_impl);

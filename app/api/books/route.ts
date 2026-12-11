@@ -3,13 +3,14 @@
 // Edition matters: page numbers change by edition (FINAL-DECISION.md).
 // Book notes are PRIVATE (dashboard only, never Telegram) — this route is dashboard-only.
 // Backend: Firestore `books` (owner-only; the caller's Firebase ID token is verified).
+import { safe } from "@/lib/safe";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwner } from "@/lib/auth";
 import { COL, col, listAll, readJson, shape, stamp } from "@/lib/db";
 
 const STATUSES = ["WILL_READ", "READING", "FINISHED", "PAUSED"] as const;
 
-export async function GET(req: NextRequest) {
+async function GET_impl(req: NextRequest) {
   const denied = await requireOwner(req);
   if (denied) return denied;
 
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ books: withCounts });
 }
 
-export async function POST(req: NextRequest) {
+async function POST_impl(req: NextRequest) {
   const denied = await requireOwner(req);
   if (denied) return denied;
 
@@ -56,3 +57,6 @@ export async function POST(req: NextRequest) {
   const ref = await col(COL.books).add(data);
   return NextResponse.json({ book: shape(ref.id, data) }, { status: 201 });
 }
+
+export const GET = safe(GET_impl);
+export const POST = safe(POST_impl);

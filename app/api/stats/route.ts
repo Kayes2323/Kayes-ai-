@@ -1,5 +1,6 @@
 // GET /api/stats — Knowledge Library counts (owner only). Uses Firestore count()
 // aggregations: one cheap read per collection, no documents downloaded.
+import { safe } from "@/lib/safe";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwner } from "@/lib/auth";
 import { COL, col } from "@/lib/db";
@@ -8,7 +9,7 @@ async function count(name: (typeof COL)[keyof typeof COL]): Promise<number> {
   return (await col(name).count().get()).data().count;
 }
 
-export async function GET(req: NextRequest) {
+async function GET_impl(req: NextRequest) {
   const denied = await requireOwner(req);
   if (denied) return denied;
   try {
@@ -22,3 +23,5 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Could not read stats." }, { status: 500 });
   }
 }
+
+export const GET = safe(GET_impl);

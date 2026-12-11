@@ -1,4 +1,5 @@
 // PATCH /api/missions/:id { title?, note?, status?, progress? }   DELETE /api/missions/:id
+import { safe } from "@/lib/safe";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwner } from "@/lib/auth";
 import { COL, col, nowIso, readJson, shape, toApi } from "@/lib/db";
@@ -6,7 +7,7 @@ import { MISSION_STATUSES, cleanProgress } from "@/lib/missions";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-export async function PATCH(req: NextRequest, { params }: Ctx) {
+async function PATCH_impl(req: NextRequest, { params }: Ctx) {
   const denied = await requireOwner(req);
   if (denied) return denied;
   const { id } = await params;
@@ -28,10 +29,13 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   return NextResponse.json({ mission: shape(id, { ...cur, ...patch }) });
 }
 
-export async function DELETE(req: NextRequest, { params }: Ctx) {
+async function DELETE_impl(req: NextRequest, { params }: Ctx) {
   const denied = await requireOwner(req);
   if (denied) return denied;
   const { id } = await params;
   await col(COL.missions).doc(id).delete();
   return NextResponse.json({ ok: true });
 }
+
+export const PATCH = safe(PATCH_impl);
+export const DELETE = safe(DELETE_impl);

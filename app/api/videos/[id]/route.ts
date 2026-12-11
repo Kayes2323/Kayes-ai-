@@ -1,6 +1,7 @@
 // PATCH /api/videos/[id] — { title?, channel?, whyMatters?, keyPoints?, tags? }.
 // keyPoints is the summary of what was learned from the video.
 // The url itself is never changed — the original source must stay intact.
+import { safe } from "@/lib/safe";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwner } from "@/lib/auth";
 import { COL, col, nowIso, readJson, tokenize, toApi } from "@/lib/db";
@@ -14,7 +15,7 @@ function cleanStrings(value: unknown, max = 20): string[] | undefined {
     .slice(0, max);
 }
 
-export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function PATCH_impl(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const denied = await requireOwner(req);
   if (denied) return denied;
   const { id } = await params;
@@ -49,3 +50,5 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   });
   return NextResponse.json({ video: toApi(await ref.get()) });
 }
+
+export const PATCH = safe(PATCH_impl);

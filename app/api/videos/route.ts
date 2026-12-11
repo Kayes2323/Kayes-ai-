@@ -4,6 +4,7 @@
 // Videos are PUBLIC content (a public YouTube link is fine to capture via Telegram too).
 // Duplicate URLs: the document id is a hash of the URL and the write uses create(),
 // so "already saved" is an atomic conflict -> HTTP 409 (no read-then-write race).
+import { safe } from "@/lib/safe";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwner } from "@/lib/auth";
 import { COL, col, isAlreadyExists, listAll, readJson, shape, stamp, tokenize, urlDocId } from "@/lib/db";
@@ -17,7 +18,7 @@ function cleanTags(value: unknown): string[] {
     .slice(0, 20);
 }
 
-export async function GET(req: NextRequest) {
+async function GET_impl(req: NextRequest) {
   const denied = await requireOwner(req);
   if (denied) return denied;
 
@@ -36,7 +37,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ videos });
 }
 
-export async function POST(req: NextRequest) {
+async function POST_impl(req: NextRequest) {
   const denied = await requireOwner(req);
   if (denied) return denied;
 
@@ -82,3 +83,6 @@ export async function POST(req: NextRequest) {
   }
   return NextResponse.json({ video: shape(ref.id, data) }, { status: 201 });
 }
+
+export const GET = safe(GET_impl);
+export const POST = safe(POST_impl);

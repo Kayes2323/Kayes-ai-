@@ -21,6 +21,7 @@
 //
 // Dates are Dhaka calendar dates (UTC+6). Vercel runs in UTC, so "today"
 // is computed with the Dhaka offset, not the server's local date.
+import { safe } from "@/lib/safe";
 import { NextRequest, NextResponse } from "next/server";
 import { checkCronSecret, requireOwnerOrCron } from "@/lib/auth";
 import { COL, col, listAll, listWhereEq, sortBy, toApi, type Doc } from "@/lib/db";
@@ -255,7 +256,7 @@ async function sendTelegram(text: string): Promise<{ ok: boolean; status: number
   return { ok: res.ok, status: res.status, detail: detail.slice(0, 200) };
 }
 
-export async function GET(req: NextRequest) {
+async function GET_impl(req: NextRequest) {
   const viewMode = req.nextUrl.searchParams.get("view") === "1";
 
   // View mode (dashboard): owner token or CRON_SECRET. Cron mode: CRON_SECRET (fails closed).
@@ -296,3 +297,5 @@ export async function GET(req: NextRequest) {
   }
   return NextResponse.json({ ...briefing, sent: true, sentAt: new Date().toISOString() });
 }
+
+export const GET = safe(GET_impl);

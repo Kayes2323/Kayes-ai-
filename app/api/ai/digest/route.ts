@@ -1,10 +1,11 @@
 // POST /api/ai/digest — summarize recent PUBLIC captures (Telegram) into a short digest.
+import { safe } from "@/lib/safe";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwner } from "@/lib/auth";
 import { SYSTEM_PROMPT, generate, publicNotes, dailyLimit } from "@/lib/ai";
 import { aiErrorResponse } from "@/lib/ai-http";
 
-export async function POST(req: NextRequest) {
+async function POST_impl(req: NextRequest) {
   const denied = await requireOwner(req);
   if (denied) return denied;
   try {
@@ -20,3 +21,5 @@ export async function POST(req: NextRequest) {
     return aiErrorResponse(e);
   }
 }
+
+export const POST = safe(POST_impl);

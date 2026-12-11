@@ -2,12 +2,13 @@
 // automated or AI-driven: you create them, you move them.
 // GET /api/missions?status=IN_PROGRESS  — list (optional status filter)
 // POST /api/missions { title, note?, status?, progress? }
+import { safe } from "@/lib/safe";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwner } from "@/lib/auth";
 import { MISSION_STATUSES, cleanProgress } from "@/lib/missions";
 import { COL, col, listAll, readJson, shape, stamp, tokenize } from "@/lib/db";
 
-export async function GET(req: NextRequest) {
+async function GET_impl(req: NextRequest) {
   const denied = await requireOwner(req);
   if (denied) return denied;
   const status = req.nextUrl.searchParams.get("status");
@@ -16,7 +17,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ missions });
 }
 
-export async function POST(req: NextRequest) {
+async function POST_impl(req: NextRequest) {
   const denied = await requireOwner(req);
   if (denied) return denied;
   const b = await readJson(req);
@@ -30,3 +31,6 @@ export async function POST(req: NextRequest) {
   const ref = await col(COL.missions).add(data);
   return NextResponse.json({ mission: shape(ref.id, data) }, { status: 201 });
 }
+
+export const GET = safe(GET_impl);
+export const POST = safe(POST_impl);

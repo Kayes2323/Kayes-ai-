@@ -12,6 +12,7 @@
 // Response: { q, level: "exact" | "fulltext" | "both", results: {
 //   inbox, books, notes, days, ideas, videos, podcasts } } — same shape as before.
 // Empty q → 400. No AI calls here.
+import { safe } from "@/lib/safe";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwner } from "@/lib/auth";
 import { COL, col, listAll, sortBy, tokenize, type Doc } from "@/lib/db";
@@ -51,7 +52,7 @@ async function keywordSearch(
     });
 }
 
-export async function GET(req: NextRequest) {
+async function GET_impl(req: NextRequest) {
   const denied = await requireOwner(req);
   if (denied) return denied;
 
@@ -110,3 +111,5 @@ export async function GET(req: NextRequest) {
     },
   });
 }
+
+export const GET = safe(GET_impl);

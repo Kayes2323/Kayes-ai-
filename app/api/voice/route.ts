@@ -3,10 +3,11 @@
 // exists so the dashboard / Telegram flow can point at it, and it says so
 // plainly instead of pretending to work.
 // No cloud transcription, ever — private voice notes stay local by design.
+import { safe } from "@/lib/safe";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwner } from "@/lib/auth";
 
-export async function POST(req: NextRequest) {
+async function POST_impl(req: NextRequest) {
   const denied = await requireOwner(req);
   if (denied) return denied;
   return NextResponse.json(
@@ -14,3 +15,5 @@ export async function POST(req: NextRequest) {
     { status: 501 },
   );
 }
+
+export const POST = safe(POST_impl);

@@ -11,6 +11,7 @@
 // Sends the 6 reflection questions from FINAL-DECISION.md to TELEGRAM_CHAT_ID.
 // Idempotent-ish: Vercel Cron calls it once a day; a duplicate call within the
 // same minute sends twice, so do not call it by hand twice in a row.
+import { safe } from "@/lib/safe";
 import { NextRequest, NextResponse } from "next/server";
 
 const NUDGE_TEXT = `KAYES AI — Daily Reflection, 9:30 PM
@@ -25,7 +26,7 @@ const NUDGE_TEXT = `KAYES AI — Daily Reflection, 9:30 PM
 
 ২–৩ মিনিটের reflection। উত্তর voice বা text — যেকোনোভাবে দেওয়া যাবে।`;
 
-export async function GET(req: NextRequest) {
+async function GET_impl(req: NextRequest) {
   const expectedSecret = process.env.CRON_SECRET;
   // Fail closed: without CRON_SECRET anyone could trigger Telegram messages.
   if (!expectedSecret) {
@@ -57,3 +58,5 @@ export async function GET(req: NextRequest) {
   }
   return NextResponse.json({ ok: true, sentAt: new Date().toISOString() });
 }
+
+export const GET = safe(GET_impl);

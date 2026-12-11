@@ -2,13 +2,14 @@
 //   and pages read today (Dhaka calendar day).
 // PATCH /api/books/[id] — { currentPage?, status?, rating?, startedAt?, finishedAt? }.
 //   status must be WILL_READ | READING | FINISHED | PAUSED; rating 1–5.
+import { safe } from "@/lib/safe";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwner } from "@/lib/auth";
 import { COL, col, dhakaDay, listWhereEq, nowIso, readJson, sortBy, toApi } from "@/lib/db";
 
 const STATUSES = ["WILL_READ", "READING", "FINISHED", "PAUSED"] as const;
 
-export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function GET_impl(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const denied = await requireOwner(req);
   if (denied) return denied;
   const { id } = await params;
@@ -35,7 +36,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   });
 }
 
-export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function PATCH_impl(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const denied = await requireOwner(req);
   if (denied) return denied;
   const { id } = await params;
@@ -72,3 +73,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   await ref.update({ ...data, updatedAt: nowIso() });
   return NextResponse.json({ book: toApi(await ref.get()) });
 }
+
+export const GET = safe(GET_impl);
+export const PATCH = safe(PATCH_impl);

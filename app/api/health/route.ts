@@ -1,12 +1,13 @@
 // GET /api/health — proves the Firebase backend is live: does a REAL Firestore read
 // before answering. Auth: the owner's Firebase ID token OR `Bearer <CRON_SECRET>`
 // (so it can be checked with curl without a browser). Returns no data from the vault.
+import { safe } from "@/lib/safe";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwnerOrCron } from "@/lib/auth";
 import { COL, col } from "@/lib/db";
 import { FIREBASE_PROJECT_ID } from "@/lib/firebase-admin";
 
-export async function GET(req: NextRequest) {
+async function GET_impl(req: NextRequest) {
   const denied = await requireOwnerOrCron(req);
   if (denied) return denied;
   try {
@@ -17,3 +18,5 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: false, backend: "firebase", error: "Firestore read failed." }, { status: 503 });
   }
 }
+
+export const GET = safe(GET_impl);
