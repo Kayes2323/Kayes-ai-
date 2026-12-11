@@ -29,6 +29,7 @@ export const COL = {
   habitChecks: "habitChecks",
   inboxEntries: "inboxEntries",
   vaultRelations: "vaultRelations",
+  missions: "missions",
 } as const;
 
 export function col(name: (typeof COL)[keyof typeof COL]): CollectionReference<DocumentData> {

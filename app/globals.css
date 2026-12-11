@@ -411,3 +411,4 @@ img { display: block; max-width: 100%; }
 .state-error { background: var(--danger-soft); color: #9B2C2C; }
 .state-success { background: var(--success-soft); color: var(--success); }
 .state-warn { background: var(--amber-soft); color: #8A5A00; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }

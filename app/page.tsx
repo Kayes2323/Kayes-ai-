@@ -54,6 +54,7 @@ export default function Home() {
   const [videoCount, setVideoCount] = useState<number | null>(null);
   const [podcastCount, setPodcastCount] = useState<number | null>(null);
   const [habitCount, setHabitCount] = useState<number | null>(null);
+  const [lib, setLib] = useState<{ books: number; notes: number; videos: number; diary: number } | null>(null);
 
   useEffect(() => {
     async function loadStats() {
@@ -85,6 +86,7 @@ export default function Home() {
       }
     }
     loadStats();
+    apiFetch("/api/stats").then((r) => (r.ok ? r.json() : null)).then((d) => { if (d?.stats) setLib(d.stats); }).catch(() => {});
   }, []);
 
   async function save() {
@@ -320,6 +322,20 @@ export default function Home() {
           <div className="stat-label">books in the vault</div>
         </div>
       </div>
+
+      {/* ---- Knowledge Library (counts from your own data) ---- */}
+      <section className="card" aria-label="Knowledge Library">
+        <h2 className="card-title">Knowledge Library</h2>
+        <p className="small" style={{ marginTop: 0 }}>Books, notes, videos and diary entries in one searchable layer.</p>
+        <div className="stat-grid">
+          {([["Books", lib?.books], ["Notes", lib?.notes], ["Videos", lib?.videos], ["Diary", lib?.diary]] as const).map(([label, n]) => (
+            <div className="stat" key={label}>
+              <div className="stat-num blue">{n ?? "—"}</div>
+              <div className="stat-label">{label}</div>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {/* ---- Nav cards ---- */}
       <nav className="nav-cards" aria-label="Vault sections">
