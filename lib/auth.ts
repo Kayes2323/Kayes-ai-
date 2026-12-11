@@ -27,8 +27,12 @@ export async function requireOwner(req: NextRequest): Promise<NextResponse | nul
       return NextResponse.json({ error: "This account is not allowed." }, { status: 403 });
     }
     return null;
-  } catch {
-    return NextResponse.json({ error: "Invalid or expired sign-in." }, { status: 401 });
+  } catch (e) {
+    // Real reason (bad service-account key, cert fetch, wrong project, expired token…) goes to the log
+    // and to the caller so a misconfiguration is diagnosable. Never includes the token itself.
+    const reason = (e instanceof Error ? e.message : String(e)).replace(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g, "[token]").slice(0, 200);
+    console.error("[auth] verifyIdToken failed:", reason);
+    return NextResponse.json({ error: `Invalid or expired sign-in. (${reason})` }, { status: 401 });
   }
 }
 
