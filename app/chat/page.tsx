@@ -9,7 +9,7 @@ import SectionHeader from "@/src/components/SectionHeader";
 import { apiFetch } from "@/src/lib/api";
 
 type Msg = { role: "user" | "model"; text: string };
-type Status = { configured: boolean; model: string; usedToday: number; dailyLimit: number };
+type Status = { configured: boolean; model: string; usedToday: number; dailyLimit: number | null };
 
 export default function ChatPage() {
   const [status, setStatus] = useState<Status | null>(null);
@@ -71,7 +71,7 @@ export default function ChatPage() {
       )}
       {status?.configured && (
         <p className="small" role="status">
-          {status.model} · {status.usedToday}/{status.dailyLimit} free requests used today
+          {status.model} · {status.usedToday} requests today{status.dailyLimit ? ` / ${status.dailyLimit}` : " (no app limit — Google's free quota applies)"}
         </p>
       )}
 

@@ -1,5 +1,5 @@
 // Gemini (FREE tier) wrapper. Hard rules, enforced here and not just in the UI:
-//  * $0: free-tier key only. Quota exhausted / daily cap hit => the request is
+//  * $0: free-tier key only. Quota exhausted (or optional cap hit) => the request is
 //    refused with a clear message. There is NO fallback to any paid model or key.
 //  * Privacy: Google may use free-tier traffic to improve its products, so the
 //    only things ever sent are (a) text the owner types into the chat and
@@ -21,7 +21,12 @@ export class AiError extends Error {
 export const aiConfigured = () => Boolean(process.env.GEMINI_API_KEY);
 export const aiModel = () => process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const apiBase = () => process.env.GEMINI_API_BASE || "https://generativelanguage.googleapis.com/v1beta";
-export const dailyLimit = () => Number(process.env.AI_DAILY_LIMIT) || 40;
+// No app-side cap by default (0/unset = unlimited). Gemini's own free quota still applies:
+// when it runs out the request is refused with a 429 message. Set AI_DAILY_LIMIT=N to add a cap.
+export const dailyLimit = (): number | null => {
+  const n = Number(process.env.AI_DAILY_LIMIT);
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
 
 export type Turn = { role: "user" | "model"; text: string };
 
@@ -37,8 +42,9 @@ async function reserve(): Promise<number> {
   return adminDb().runTransaction(async (tx) => {
     const ref = usageRef();
     const cur = ((await tx.get(ref)).data()?.count as number | undefined) ?? 0;
-    if (cur >= dailyLimit()) {
-      throw new AiError("daily_limit", `Daily AI limit reached (${dailyLimit()}). It resets at midnight Dhaka time.`);
+    const cap = dailyLimit();
+    if (cap !== null && cur >= cap) {
+      throw new AiError("daily_limit", `Daily AI limit reached (${cap}). It resets at midnight Dhaka time.`);
     }
     tx.set(ref, { count: cur + 1, updatedAt: new Date().toISOString() }, { merge: true });
     return cur + 1;
