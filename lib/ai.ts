@@ -18,7 +18,8 @@ export class AiError extends Error {
   }
 }
 
-export const aiConfigured = () => Boolean(process.env.GEMINI_API_KEY);
+const apiKey = () => process.env.GEMINI_API_KEY || process.env.kayesai || "";
+export const aiConfigured = () => Boolean(apiKey());
 export const aiModel = () => process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const apiBase = () => process.env.GEMINI_API_BASE || "https://generativelanguage.googleapis.com/v1beta";
 // No app-side cap by default (0/unset = unlimited). Gemini's own free quota still applies:
@@ -53,7 +54,7 @@ async function reserve(): Promise<number> {
 const refund = () => usageRef().set({ count: FieldValue.increment(-1) }, { merge: true }).catch(() => {});
 
 export async function generate(system: string, turns: Turn[]): Promise<{ text: string; used: number }> {
-  const key = process.env.GEMINI_API_KEY;
+  const key = apiKey();
   if (!key) throw new AiError("not_configured", "AI is not connected yet (GEMINI_API_KEY is not set).");
   const used = await reserve();
   const ctrl = new AbortController();
