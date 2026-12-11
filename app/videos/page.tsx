@@ -14,6 +14,7 @@ import EmptyState from "@/src/components/EmptyState";
 import SectionHeader from "@/src/components/SectionHeader";
 import ErrorNotice from "@/src/components/ErrorNotice";
 import Skeleton from "@/src/components/Skeleton";
+import { apiFetch } from "@/src/lib/api";
 
 type Video = {
   id: string;
@@ -39,7 +40,7 @@ export default function VideosPage() {
 
   async function load(search = "") {
     try {
-      const res = await fetch(`/api/videos${search ? `?q=${encodeURIComponent(search)}` : ""}`);
+      const res = await apiFetch(`/api/videos${search ? `?q=${encodeURIComponent(search)}` : ""}`);
       const data = await res.json();
       if (res.ok) {
           setVideos(data.videos);
@@ -58,7 +59,7 @@ export default function VideosPage() {
 
   async function addVideo() {
     if (!url.trim() || !title.trim() || !whyMatters.trim()) return;
-    const res = await fetch("/api/videos", {
+    const res = await apiFetch("/api/videos", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

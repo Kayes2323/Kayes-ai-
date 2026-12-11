@@ -1,52 +1,49 @@
 // GET /api/books/[id] — one book with its page-wise notes, reading sessions
-//   and pages read today.
+//   and pages read today (Dhaka calendar day).
 // PATCH /api/books/[id] — { currentPage?, status?, rating?, startedAt?, finishedAt? }.
 //   status must be WILL_READ | READING | FINISHED | PAUSED; rating 1–5.
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { requireOwner } from "@/lib/auth";
+import { COL, col, dhakaDay, listWhereEq, nowIso, readJson, sortBy, toApi } from "@/lib/db";
 
 const STATUSES = ["WILL_READ", "READING", "FINISHED", "PAUSED"] as const;
 
-function todayDate(): Date {
-  // Day boundary in UTC — good enough for a single-owner vault.
-  const now = new Date();
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-}
-
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await requireOwner(req);
+  if (denied) return denied;
   const { id } = await params;
-  const book = await prisma.book.findUnique({
-    where: { id },
-    include: {
-      notes: { orderBy: { page: "asc" } },
-      sessions: { orderBy: { date: "desc" }, take: 30 },
+
+  const book = toApi(await col(COL.books).doc(id).get());
+  if (!book) return NextResponse.json({ error: "Book not found." }, { status: 404 });
+
+  const [notes, sessions] = await Promise.all([
+    listWhereEq(COL.bookNotes, "bookId", id),
+    listWhereEq(COL.readingSessions, "bookId", id),
+  ]);
+  const today = `${dhakaDay()}T00:00:00.000Z`;
+  const pagesToday = sessions
+    .filter((s) => s.date === today)
+    .reduce((sum, s) => sum + ((s.endPage as number) - (s.startPage as number)), 0);
+
+  return NextResponse.json({
+    book: {
+      ...book,
+      notes: sortBy(notes, "page", "asc"),
+      sessions: sortBy(sessions, "date", "desc").slice(0, 30),
     },
+    pagesToday,
   });
-  if (!book) {
-    return NextResponse.json({ error: "Book not found." }, { status: 404 });
-  }
-  const todaySessions = await prisma.readingSession.findMany({
-    where: { bookId: id, date: todayDate() },
-    select: { startPage: true, endPage: true },
-  });
-  const pagesToday = todaySessions.reduce(
-    (sum: number, s: { startPage: number; endPage: number }) => sum + (s.endPage - s.startPage),
-    0,
-  );
-  return NextResponse.json({ book, pagesToday });
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await requireOwner(req);
+  if (denied) return denied;
   const { id } = await params;
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
-  }
-  const b = body as Record<string, unknown>;
-  const data: Record<string, unknown> = {};
 
+  const b = await readJson(req);
+  if (!b) return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+
+  const data: Record<string, unknown> = {};
   if (typeof b.currentPage === "number" && Number.isInteger(b.currentPage) && b.currentPage >= 0) {
     data.currentPage = b.currentPage;
   }
@@ -57,10 +54,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     data.rating = b.rating;
   }
   if (typeof b.startedAt === "string" && !Number.isNaN(Date.parse(b.startedAt))) {
-    data.startedAt = new Date(b.startedAt);
+    data.startedAt = new Date(b.startedAt).toISOString();
   }
   if (typeof b.finishedAt === "string" && !Number.isNaN(Date.parse(b.finishedAt))) {
-    data.finishedAt = new Date(b.finishedAt);
+    data.finishedAt = new Date(b.finishedAt).toISOString();
   }
   if (Object.keys(data).length === 0) {
     return NextResponse.json(
@@ -69,10 +66,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     );
   }
 
-  try {
-    const book = await prisma.book.update({ where: { id }, data });
-    return NextResponse.json({ book });
-  } catch {
-    return NextResponse.json({ error: "Book not found." }, { status: 404 });
-  }
+  const ref = col(COL.books).doc(id);
+  const existing = await ref.get();
+  if (!existing.exists) return NextResponse.json({ error: "Book not found." }, { status: 404 });
+  await ref.update({ ...data, updatedAt: nowIso() });
+  return NextResponse.json({ book: toApi(await ref.get()) });
 }

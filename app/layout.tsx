@@ -6,6 +6,7 @@ import "./globals.css";
 import BottomNav from "@/src/components/BottomNav";
 import Sidebar from "@/src/components/Sidebar";
 import MascotIntro from "@/src/components/MascotIntro";
+import AuthGate from "@/src/components/AuthGate";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${inter.variable} ${bengali.variable}`}>
       <body>
+        <AuthGate>
         <a href="#main" className="skip-link">Skip to content</a>
         <Sidebar />
         <header className="topbar">
@@ -52,6 +54,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         </main>
         <BottomNav />
         <MascotIntro />
+        </AuthGate>
       </body>
     </html>
   );

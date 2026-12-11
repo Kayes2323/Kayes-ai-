@@ -10,6 +10,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { apiFetch } from "@/src/lib/api";
 
 type BriefingHabit = {
   id: string;
@@ -82,7 +83,7 @@ export default function BriefingPage() {
   const [msg, setMsg] = useState("");
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/briefing?view=1");
+    const res = await apiFetch("/api/briefing?view=1");
     const data = await res.json();
     if (!res.ok) {
       setError(data.error ?? "Briefing load korte parlam na.");
@@ -98,7 +99,7 @@ export default function BriefingPage() {
   }, [load]);
 
   async function checkHabit(id: string, done: boolean) {
-    const res = await fetch(`/api/habits/${id}/check`, {
+    const res = await apiFetch(`/api/habits/${id}/check`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ done }),

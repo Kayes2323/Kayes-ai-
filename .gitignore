@@ -5,3 +5,7 @@ generated
 next-env.d.ts
 *.tsbuildinfo
 .neon
+firestore-debug.log
+firebase-debug.log
+*.pem
+*service-account*.json

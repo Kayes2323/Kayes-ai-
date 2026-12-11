@@ -14,6 +14,7 @@ import EmptyState from "@/src/components/EmptyState";
 import SectionHeader from "@/src/components/SectionHeader";
 import ErrorNotice from "@/src/components/ErrorNotice";
 import Skeleton from "@/src/components/Skeleton";
+import { apiFetch } from "@/src/lib/api";
 
 type Habit = {
   id: string;
@@ -35,7 +36,7 @@ export default function HabitsPage() {
 
   async function load() {
     try {
-      const res = await fetch("/api/habits");
+      const res = await apiFetch("/api/habits");
       const data = await res.json();
       if (res.ok) {
           setHabits(data.habits);
@@ -54,7 +55,7 @@ export default function HabitsPage() {
 
   async function addHabit() {
     if (!name.trim()) return;
-    const res = await fetch("/api/habits", {
+    const res = await apiFetch("/api/habits", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name, why: why || undefined, replacement: replacement || undefined }),
@@ -71,7 +72,7 @@ export default function HabitsPage() {
   }
 
   async function check(id: string, done: boolean) {
-    const res = await fetch(`/api/habits/${id}/check`, {
+    const res = await apiFetch(`/api/habits/${id}/check`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ done }),

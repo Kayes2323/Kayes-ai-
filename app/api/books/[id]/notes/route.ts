@@ -2,36 +2,36 @@
 // Book notes are PRIVATE (LOCAL ONLY per FINAL-DECISION.md) — dashboard only.
 // Saving a note past the current page also moves currentPage forward.
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { requireOwner } from "@/lib/auth";
+import { COL, col, nowIso, readJson, shape, stamp, tokenize } from "@/lib/db";
+import { adminDb } from "@/lib/firebase-admin";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await requireOwner(req);
+  if (denied) return denied;
   const { id } = await params;
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
-  }
-  const b = body as Record<string, unknown>;
+
+  const b = await readJson(req);
+  if (!b) return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   const page = typeof b.page === "number" && Number.isInteger(b.page) ? b.page : null;
   const text = typeof b.text === "string" ? b.text.trim() : "";
   if (page === null || page < 1) {
     return NextResponse.json({ error: "page (a positive integer) is required." }, { status: 400 });
   }
-  if (!text) {
-    return NextResponse.json({ error: "text is required." }, { status: 400 });
-  }
+  if (!text) return NextResponse.json({ error: "text is required." }, { status: 400 });
 
-  const book = await prisma.book.findUnique({ where: { id }, select: { id: true, currentPage: true } });
-  if (!book) {
-    return NextResponse.json({ error: "Book not found." }, { status: 404 });
-  }
+  const bookRef = col(COL.books).doc(id);
+  const book = await bookRef.get();
+  if (!book.exists) return NextResponse.json({ error: "Book not found." }, { status: 404 });
 
-  const note = await prisma.bookNote.create({
-    data: { bookId: id, page, text: text.slice(0, 5000) },
-  });
-  if (page > book.currentPage) {
-    await prisma.book.update({ where: { id }, data: { currentPage: page } });
-  }
-  return NextResponse.json({ note }, { status: 201 });
+  const clean = text.slice(0, 5000);
+  const data = { ...stamp(), bookId: id, page, text: clean, searchKeywords: tokenize(clean) };
+  const noteRef = col(COL.bookNotes).doc();
+  const batch = adminDb().batch();
+  batch.set(noteRef, data);
+  const currentPage = (book.data()?.currentPage as number | undefined) ?? 0;
+  batch.update(bookRef, page > currentPage ? { currentPage: page, updatedAt: nowIso() } : { updatedAt: nowIso() });
+  await batch.commit();
+
+  return NextResponse.json({ note: shape(noteRef.id, data) }, { status: 201 });
 }

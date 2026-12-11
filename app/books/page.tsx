@@ -16,6 +16,7 @@ import EmptyState from "@/src/components/EmptyState";
 import SectionHeader from "@/src/components/SectionHeader";
 import ErrorNotice from "@/src/components/ErrorNotice";
 import Skeleton from "@/src/components/Skeleton";
+import { apiFetch } from "@/src/lib/api";
 
 type Book = {
   id: string;
@@ -56,7 +57,7 @@ export default function BooksPage() {
 
   async function loadBooks() {
     try {
-      const res = await fetch("/api/books");
+      const res = await apiFetch("/api/books");
       const data = await res.json();
       if (res.ok) {
           setBooks(data.books);
@@ -70,7 +71,7 @@ export default function BooksPage() {
   }
 
   async function loadDetail(id: string) {
-    const res = await fetch(`/api/books/${id}`);
+    const res = await apiFetch(`/api/books/${id}`);
     const data = await res.json();
     if (res.ok) setDetail({ ...data.book, pagesToday: data.pagesToday });
     else setMsg(data.error ?? "Could not load the book.");
@@ -82,7 +83,7 @@ export default function BooksPage() {
 
   async function addBook() {
     if (!title.trim()) return;
-    const res = await fetch("/api/books", {
+    const res = await apiFetch("/api/books", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -107,7 +108,7 @@ export default function BooksPage() {
 
   async function addNote() {
     if (!detail || !notePage || !noteText.trim()) return;
-    const res = await fetch(`/api/books/${detail.id}/notes`, {
+    const res = await apiFetch(`/api/books/${detail.id}/notes`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ page: parseInt(notePage, 10), text: noteText }),
@@ -125,7 +126,7 @@ export default function BooksPage() {
 
   async function addSession() {
     if (!detail || !startPage || !endPage) return;
-    const res = await fetch(`/api/books/${detail.id}/sessions`, {
+    const res = await apiFetch(`/api/books/${detail.id}/sessions`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ startPage: parseInt(startPage, 10), endPage: parseInt(endPage, 10) }),
@@ -143,7 +144,7 @@ export default function BooksPage() {
 
   async function setStatus(status: string) {
     if (!detail) return;
-    const res = await fetch(`/api/books/${detail.id}`, {
+    const res = await apiFetch(`/api/books/${detail.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status }),

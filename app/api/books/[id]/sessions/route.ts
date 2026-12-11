@@ -1,33 +1,20 @@
 // POST /api/books/[id]/sessions — log one reading sitting:
-//   { startPage, endPage, date?: "YYYY-MM-DD" (defaults to today) }.
+//   { startPage, endPage, date?: "YYYY-MM-DD" (defaults to today, Dhaka) }.
 // pagesRead = endPage - startPage, computed here, never typed by hand.
 // Saving a session also moves the book's currentPage to endPage when further.
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-
-function parseDay(value: unknown): Date | null {
-  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    const d = new Date(`${value}T00:00:00.000Z`);
-    return Number.isNaN(d.getTime()) ? null : d;
-  }
-  if (value === undefined) {
-    const now = new Date();
-    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  }
-  return null;
-}
+import { requireOwner } from "@/lib/auth";
+import { COL, col, nowIso, parseDay, readJson, shape, stamp } from "@/lib/db";
+import { adminDb } from "@/lib/firebase-admin";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await requireOwner(req);
+  if (denied) return denied;
   const { id } = await params;
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
-  }
-  const b = body as Record<string, unknown>;
-  const startPage =
-    typeof b.startPage === "number" && Number.isInteger(b.startPage) ? b.startPage : null;
+
+  const b = await readJson(req);
+  if (!b) return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  const startPage = typeof b.startPage === "number" && Number.isInteger(b.startPage) ? b.startPage : null;
   const endPage = typeof b.endPage === "number" && Number.isInteger(b.endPage) ? b.endPage : null;
   const date = parseDay(b.date);
   if (startPage === null || startPage < 0 || endPage === null || endPage < startPage) {
@@ -36,20 +23,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       { status: 400 },
     );
   }
-  if (!date) {
-    return NextResponse.json({ error: "date must be YYYY-MM-DD." }, { status: 400 });
-  }
+  if (!date) return NextResponse.json({ error: "date must be YYYY-MM-DD." }, { status: 400 });
 
-  const book = await prisma.book.findUnique({ where: { id }, select: { id: true, currentPage: true } });
-  if (!book) {
-    return NextResponse.json({ error: "Book not found." }, { status: 404 });
-  }
+  const bookRef = col(COL.books).doc(id);
+  const book = await bookRef.get();
+  if (!book.exists) return NextResponse.json({ error: "Book not found." }, { status: 404 });
 
-  const session = await prisma.readingSession.create({
-    data: { bookId: id, date, startPage, endPage },
-  });
-  if (endPage > book.currentPage) {
-    await prisma.book.update({ where: { id }, data: { currentPage: endPage } });
-  }
-  return NextResponse.json({ session, pagesRead: endPage - startPage }, { status: 201 });
+  const data = { ...stamp(), bookId: id, date, startPage, endPage };
+  const sessionRef = col(COL.readingSessions).doc();
+  const batch = adminDb().batch();
+  batch.set(sessionRef, data);
+  const currentPage = (book.data()?.currentPage as number | undefined) ?? 0;
+  batch.update(bookRef, endPage > currentPage ? { currentPage: endPage, updatedAt: nowIso() } : { updatedAt: nowIso() });
+  await batch.commit();
+
+  return NextResponse.json({ session: shape(sessionRef.id, data), pagesRead: endPage - startPage }, { status: 201 });
 }

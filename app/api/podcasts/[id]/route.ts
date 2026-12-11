@@ -2,19 +2,18 @@
 // planStatus: PLANNED | DOING | DONE — this is how Kayes tracks whether the
 // lesson from an episode is actually being lived, not just saved.
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { requireOwner } from "@/lib/auth";
+import { COL, col, nowIso, readJson, tokenize, toApi } from "@/lib/db";
 
 const PLAN_STATUSES = ["PLANNED", "DOING", "DONE"] as const;
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await requireOwner(req);
+  if (denied) return denied;
   const { id } = await params;
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
-  }
-  const b = body as Record<string, unknown>;
+
+  const b = await readJson(req);
+  if (!b) return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   const data: Record<string, unknown> = {};
   if (typeof b.planStatus === "string" && (PLAN_STATUSES as readonly string[]).includes(b.planStatus)) {
     data.planStatus = b.planStatus;
@@ -36,10 +35,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     );
   }
 
-  try {
-    const podcast = await prisma.podcast.update({ where: { id }, data });
-    return NextResponse.json({ podcast });
-  } catch {
-    return NextResponse.json({ error: "Podcast not found." }, { status: 404 });
-  }
+  const ref = col(COL.podcasts).doc(id);
+  const existing = await ref.get();
+  if (!existing.exists) return NextResponse.json({ error: "Podcast not found." }, { status: 404 });
+  const merged = { ...(existing.data() as Record<string, unknown>), ...data };
+  await ref.update({
+    ...data,
+    updatedAt: nowIso(),
+    searchKeywords: tokenize(merged.show as string, merged.episode as string, merged.keyLearnings as string[]),
+  });
+  return NextResponse.json({ podcast: toApi(await ref.get()) });
 }

@@ -16,6 +16,7 @@ import EmptyState from "@/src/components/EmptyState";
 import SectionHeader from "@/src/components/SectionHeader";
 import ErrorNotice from "@/src/components/ErrorNotice";
 import Skeleton from "@/src/components/Skeleton";
+import { apiFetch } from "@/src/lib/api";
 
 type Day = {
   id: string;
@@ -44,7 +45,7 @@ export default function DaysPage() {
 
   async function load() {
     try {
-      const res = await fetch("/api/days");
+      const res = await apiFetch("/api/days");
       const data = await res.json();
       if (res.ok) {
           setDays(data.days);
@@ -58,7 +59,7 @@ export default function DaysPage() {
   }
 
   async function loadToday() {
-    const res = await fetch(`/api/days?date=${todayKey()}`);
+    const res = await apiFetch(`/api/days?date=${todayKey()}`);
     const data = await res.json();
     if (res.ok && data.day) {
       setLearnings(data.day.learnings.join("\n"));
@@ -75,7 +76,7 @@ export default function DaysPage() {
   }, []);
 
   async function saveToday() {
-    const res = await fetch("/api/days", {
+    const res = await apiFetch("/api/days", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

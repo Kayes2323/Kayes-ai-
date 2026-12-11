@@ -1,23 +1,13 @@
 // GET /api/days — ?date=YYYY-MM-DD for one day, or the 30 most recent days.
 // POST /api/days — create or update a day (upsert by date):
-//   { date?: "YYYY-MM-DD" (defaults to today), diary?, learnings?, skillsImproved?,
+//   { date?: "YYYY-MM-DD" (defaults to today, Dhaka), diary?, learnings?, skillsImproved?,
 //     pagesRead?, mood?, bookId? }.
 // The diary is PRIVATE — dashboard only, never Telegram, never a cloud AI.
 // Arrays replace the stored ones (they are the day's full list, not an append).
+// Backend: Firestore `dayEntries`; the document id IS the date, so one day = one doc.
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-
-function parseDay(value: unknown): Date | null {
-  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    const d = new Date(`${value}T00:00:00.000Z`);
-    return Number.isNaN(d.getTime()) ? null : d;
-  }
-  if (value === undefined) {
-    const now = new Date();
-    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  }
-  return null;
-}
+import { requireOwner } from "@/lib/auth";
+import { COL, col, nowIso, parseDay, readJson, shape, stamp, tokenize, toApi, type Doc } from "@/lib/db";
 
 function cleanStrings(value: unknown): string[] | undefined {
   if (!Array.isArray(value)) return undefined;
@@ -28,56 +18,68 @@ function cleanStrings(value: unknown): string[] | undefined {
     .slice(0, 50);
 }
 
+async function withBook(day: Doc): Promise<Doc> {
+  const bookId = day.bookId;
+  if (typeof bookId !== "string" || !bookId) return { ...day, book: null };
+  const b = toApi(await col(COL.books).doc(bookId).get());
+  return { ...day, book: b ? { id: b.id, title: b.title } : null };
+}
+
 export async function GET(req: NextRequest) {
+  const denied = await requireOwner(req);
+  if (denied) return denied;
+
   const dateParam = req.nextUrl.searchParams.get("date");
   if (dateParam) {
     const date = parseDay(dateParam);
-    if (!date) {
-      return NextResponse.json({ error: "date must be YYYY-MM-DD." }, { status: 400 });
-    }
-    const day = await prisma.dayEntry.findUnique({
-      where: { date },
-      include: { book: { select: { id: true, title: true } } },
-    });
-    return NextResponse.json({ day: day ?? null });
+    if (!date) return NextResponse.json({ error: "date must be YYYY-MM-DD." }, { status: 400 });
+    const day = toApi(await col(COL.dayEntries).doc(date).get());
+    return NextResponse.json({ day: day ? await withBook(day) : null });
   }
-  const days = await prisma.dayEntry.findMany({
-    orderBy: { date: "desc" },
-    take: 30,
-    include: { book: { select: { id: true, title: true } } },
-  });
+  const snap = await col(COL.dayEntries).orderBy("date", "desc").limit(30).get();
+  const days = await Promise.all(snap.docs.map((d) => withBook(shape(d.id, d.data()))));
   return NextResponse.json({ days });
 }
 
 export async function POST(req: NextRequest) {
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
-  }
-  const b = body as Record<string, unknown>;
+  const denied = await requireOwner(req);
+  if (denied) return denied;
+
+  const b = await readJson(req);
+  if (!b) return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   const date = parseDay(b.date);
-  if (!date) {
-    return NextResponse.json({ error: "date must be YYYY-MM-DD." }, { status: 400 });
-  }
+  if (!date) return NextResponse.json({ error: "date must be YYYY-MM-DD." }, { status: 400 });
 
-  const data: Record<string, unknown> = { date };
-  if (typeof b.diary === "string") data.diary = b.diary.trim().slice(0, 10000) || null;
+  const patch: Record<string, unknown> = {};
+  if (typeof b.diary === "string") patch.diary = b.diary.trim().slice(0, 10000) || null;
   const learnings = cleanStrings(b.learnings);
-  if (learnings !== undefined) data.learnings = learnings;
+  if (learnings !== undefined) patch.learnings = learnings;
   const skills = cleanStrings(b.skillsImproved);
-  if (skills !== undefined) data.skillsImproved = skills;
+  if (skills !== undefined) patch.skillsImproved = skills;
   if (typeof b.pagesRead === "number" && Number.isInteger(b.pagesRead) && b.pagesRead >= 0) {
-    data.pagesRead = b.pagesRead;
+    patch.pagesRead = b.pagesRead;
   }
-  if (typeof b.mood === "string") data.mood = b.mood.trim().slice(0, 50) || null;
-  if (typeof b.bookId === "string" && b.bookId.trim()) data.bookId = b.bookId.trim();
+  if (typeof b.mood === "string") patch.mood = b.mood.trim().slice(0, 50) || null;
+  if (typeof b.bookId === "string" && b.bookId.trim()) patch.bookId = b.bookId.trim();
 
-  const day = await prisma.dayEntry.upsert({
-    where: { date },
-    create: data as never,
-    update: data as never,
-  });
-  return NextResponse.json({ day });
+  const ref = col(COL.dayEntries).doc(date);
+  const existing = await ref.get();
+  const prev = (existing.data() ?? {}) as Record<string, unknown>;
+  const merged = {
+    // defaults for a brand-new day (same as the old Prisma defaults)
+    diary: null,
+    learnings: [],
+    skillsImproved: [],
+    mood: null,
+    bookId: null,
+    pagesRead: 0,
+    ...(existing.exists ? prev : stamp()),
+    ...patch,
+    date,
+    updatedAt: nowIso(),
+  } as Record<string, unknown>;
+  // Search covers the diary text only (same as the old full-text index).
+  merged.searchKeywords = tokenize(merged.diary as string | null);
+  await ref.set(merged);
+  return NextResponse.json({ day: shape(date, merged) });
 }

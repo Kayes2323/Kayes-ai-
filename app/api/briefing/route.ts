@@ -3,13 +3,13 @@
 // no paid service. Two modes:
 //
 //   * Cron mode (default, no query param): the Vercel Cron call.
-//     Guard: if CRON_SECRET is set in env, the caller must send
-//       Authorization: Bearer <CRON_SECRET>
-//     (same guard as /api/nudge). Anything else is rejected with 401.
+//     Guard: CRON_SECRET is REQUIRED (fails closed, same as /api/nudge); the caller
+//       must send Authorization: Bearer <CRON_SECRET>. Anything else gets 401.
 //     The briefing is sent as ONE Telegram message to TELEGRAM_CHAT_ID,
 //     and the same briefing is returned as JSON.
 //   * View mode (?view=1): for the dashboard page (/briefing).
-//     NO secret required — the page fetches /api/briefing?view=1.
+//     Requires the owner's Firebase ID token (or the CRON_SECRET bearer) — it is no
+//     longer public (the old build exposed learnings here without auth).
 //     Telegram is NEVER sent in view mode, only JSON is returned.
 //
 // PRIVACY (FINAL-DECISION.md): Telegram is PUBLIC-only. The Telegram message
@@ -22,7 +22,8 @@
 // Dates are Dhaka calendar dates (UTC+6). Vercel runs in UTC, so "today"
 // is computed with the Dhaka offset, not the server's local date.
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { checkCronSecret, requireOwnerOrCron } from "@/lib/auth";
+import { COL, col, listAll, listWhereEq, sortBy, toApi, type Doc } from "@/lib/db";
 
 const DHAKA_OFFSET_MS = 6 * 60 * 60 * 1000;
 
@@ -68,7 +69,7 @@ type BriefingBook = {
   currentPage: number;
   totalPages: number | null;
   progressPct: number | null;
-  lastNote: { page: number; text: string; createdAt: Date } | null;
+  lastNote: { page: number; text: string; createdAt: string } | null;
 };
 
 type BriefingDay = {
@@ -85,116 +86,84 @@ type BriefingInboxItem = {
   rawText: string;
   source: string;
   privacyClass: string;
-  createdAt: Date;
+  createdAt: string;
 };
 
 async function buildBriefing() {
   const todayKey = dhakaDayKey(0);
   const yesterdayKey = dhakaDayKey(1);
-  const today = new Date(`${todayKey}T00:00:00.000Z`);
-  const yesterday = new Date(`${yesterdayKey}T00:00:00.000Z`);
 
   // (1) Today's habits due: all habits + today's check status + streak.
-  const habits = await prisma.habit.findMany({
-    orderBy: { createdAt: "desc" },
-    include: { checks: { orderBy: { date: "desc" }, take: 60 } },
-  });
-  const briefingHabits: BriefingHabit[] = habits.map(
-    (h: {
-      id: string;
-      name: string;
-      why: string | null;
-      replacement: string | null;
-      checks: { done: boolean; date: Date }[];
-    }) => {
-      const doneDates = new Set<string>(
-        h.checks
-          .filter((c: { done: boolean; date: Date }) => c.done)
-          .map((c: { done: boolean; date: Date }) => dayKey(new Date(c.date))),
-      );
-      const todaysCheck = h.checks.find(
-        (c: { done: boolean; date: Date }) => dayKey(new Date(c.date)) === todayKey,
-      );
-    return {
-      id: h.id,
-      name: h.name,
-      why: h.why,
-      replacement: h.replacement,
-      streak: computeStreak(doneDates, todayKey),
-      checkedToday: todaysCheck !== undefined,
-      todayDone: todaysCheck?.done ?? null,
-    };
-  });
+  const habits = await listAll(COL.habits, { orderBy: "createdAt", dir: "desc" });
+  const briefingHabits: BriefingHabit[] = await Promise.all(
+    habits.map(async (h) => {
+      const checks = sortBy(await listWhereEq(COL.habitChecks, "habitId", h.id), "date", "desc").slice(0, 60);
+      const day = (c: Doc) => String(c.date).slice(0, 10);
+      const doneDates = new Set<string>(checks.filter((c) => c.done).map(day));
+      const todaysCheck = checks.find((c) => day(c) === todayKey);
+      return {
+        id: h.id,
+        name: String(h.name),
+        why: (h.why as string | null) ?? null,
+        replacement: (h.replacement as string | null) ?? null,
+        streak: computeStreak(doneDates, todayKey),
+        checkedToday: todaysCheck !== undefined,
+        todayDone: (todaysCheck?.done as boolean | undefined) ?? null,
+      };
+    }),
+  );
 
   // (2) Books in progress: title, current/total pages, last note.
-  const books = await prisma.book.findMany({
-    where: { status: "READING" },
-    orderBy: { updatedAt: "desc" },
-    include: { notes: { orderBy: { createdAt: "desc" }, take: 1 } },
-  });
-  const briefingBooks: BriefingBook[] = books.map(
-    (b: {
-      id: string;
-      title: string;
-      author: string | null;
-      currentPage: number;
-      totalPages: number | null;
-      notes: { page: number; text: string; createdAt: Date }[];
-    }) => ({
-    id: b.id,
-    title: b.title,
-    author: b.author,
-    currentPage: b.currentPage,
-    totalPages: b.totalPages,
-    progressPct:
-      b.totalPages && b.totalPages > 0
-        ? Math.min(100, Math.round((b.currentPage / b.totalPages) * 100))
-        : null,
-    lastNote: b.notes[0]
-      ? { page: b.notes[0].page, text: b.notes[0].text, createdAt: b.notes[0].createdAt }
-      : null,
-  }));
+  const reading = sortBy(await listWhereEq(COL.books, "status", "READING"), "updatedAt", "desc");
+  const briefingBooks: BriefingBook[] = await Promise.all(
+    reading.map(async (b) => {
+      const notes = sortBy(await listWhereEq(COL.bookNotes, "bookId", b.id), "createdAt", "desc");
+      const last = notes[0];
+      const currentPage = (b.currentPage as number) ?? 0;
+      const totalPages = (b.totalPages as number | null) ?? null;
+      return {
+        id: b.id,
+        title: String(b.title),
+        author: (b.author as string | null) ?? null,
+        currentPage,
+        totalPages,
+        progressPct: totalPages && totalPages > 0 ? Math.min(100, Math.round((currentPage / totalPages) * 100)) : null,
+        lastNote: last
+          ? { page: last.page as number, text: String(last.text), createdAt: String(last.createdAt) }
+          : null,
+      };
+    }),
+  );
 
   // (3) Yesterday's DayEntry + (4) today's DayEntry, if it exists.
-  const toBriefingDay = (d: {
-    date: Date;
-    learnings: string[];
-    skillsImproved: string[];
-    pagesRead: number;
-    mood: string | null;
-    book: { title: string } | null;
-  }): NonNullable<BriefingDay> => ({
-    date: dayKey(new Date(d.date)),
-    learnings: d.learnings,
-    skillsImproved: d.skillsImproved,
-    pagesRead: d.pagesRead,
-    mood: d.mood,
-    bookTitle: d.book?.title ?? null,
-  });
-  const yesterdayRow = await prisma.dayEntry.findUnique({
-    where: { date: yesterday },
-    include: { book: { select: { title: true } } },
-  });
-  const todayRow = await prisma.dayEntry.findUnique({
-    where: { date: today },
-    include: { book: { select: { title: true } } },
-  });
-  const yesterdayDay: BriefingDay = yesterdayRow ? toBriefingDay(yesterdayRow) : null;
-  const todayDay: BriefingDay = todayRow ? toBriefingDay(todayRow) : null;
+  const toBriefingDay = async (row: Doc): Promise<NonNullable<BriefingDay>> => {
+    const bookId = row.bookId;
+    const book = typeof bookId === "string" && bookId ? toApi(await col(COL.books).doc(bookId).get()) : null;
+    return {
+      date: String(row.date).slice(0, 10),
+      learnings: (row.learnings as string[]) ?? [],
+      skillsImproved: (row.skillsImproved as string[]) ?? [],
+      pagesRead: (row.pagesRead as number) ?? 0,
+      mood: (row.mood as string | null) ?? null,
+      bookTitle: book ? String(book.title) : null,
+    };
+  };
+  const [yesterdayRow, todayRow] = await Promise.all([
+    col(COL.dayEntries).doc(yesterdayKey).get().then(toApi),
+    col(COL.dayEntries).doc(todayKey).get().then(toApi),
+  ]);
+  const yesterdayDay: BriefingDay = yesterdayRow ? await toBriefingDay(yesterdayRow) : null;
+  const todayDay: BriefingDay = todayRow ? await toBriefingDay(todayRow) : null;
 
   // (5) Last 5 inbox entries (any privacy class — JSON is for the private
   // dashboard; the Telegram message filters to PUBLIC only, see below).
-  const inboxRows = await prisma.inboxEntry.findMany({
-    orderBy: { createdAt: "desc" },
-    take: 5,
-  });
-  const inbox: BriefingInboxItem[] = inboxRows.map(
-    (e: { id: string; rawText: string; source: string; privacyClass: string; createdAt: Date }) => ({
+  const inboxRows = await listAll(COL.inboxEntries, { orderBy: "createdAt", dir: "desc", limit: 5 });
+  const inbox: BriefingInboxItem[] = inboxRows.map((e) => ({
     id: e.id,
-    rawText: e.rawText,
-    source: e.source,
-    privacyClass: e.privacyClass,
-    createdAt: e.createdAt,
+    rawText: String(e.rawText),
+    source: String(e.source),
+    privacyClass: String(e.privacyClass),
+    createdAt: String(e.createdAt),
   }));
 
   return {
@@ -289,17 +258,9 @@ async function sendTelegram(text: string): Promise<{ ok: boolean; status: number
 export async function GET(req: NextRequest) {
   const viewMode = req.nextUrl.searchParams.get("view") === "1";
 
-  // Cron mode: same CRON_SECRET Bearer guard as /api/nudge.
-  // View mode: no secret needed (dashboard page), and never sends Telegram.
-  if (!viewMode) {
-    const expectedSecret = process.env.CRON_SECRET;
-    if (expectedSecret) {
-      const auth = req.headers.get("authorization") ?? "";
-      if (auth !== `Bearer ${expectedSecret}`) {
-        return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
-      }
-    }
-  }
+  // View mode (dashboard): owner token or CRON_SECRET. Cron mode: CRON_SECRET (fails closed).
+  const denied = viewMode ? await requireOwnerOrCron(req) : checkCronSecret(req);
+  if (denied) return denied;
 
   let briefing: Briefing;
   try {

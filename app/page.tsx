@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import Icon from "@/src/components/Icon";
 import EmptyState from "@/src/components/EmptyState";
+import { apiFetch } from "@/src/lib/api";
 
 type SearchResults = {
   inbox: { id: string; rawText: string; source: string; createdAt: string }[];
@@ -57,11 +58,11 @@ export default function Home() {
   useEffect(() => {
     async function loadStats() {
       const [books, videos, podcasts, habits, day] = await Promise.allSettled([
-        fetch("/api/books").then((r) => r.json()),
-        fetch("/api/videos").then((r) => r.json()),
-        fetch("/api/podcasts").then((r) => r.json()),
-        fetch("/api/habits").then((r) => r.json()),
-        fetch(`/api/days?date=${todayKey()}`).then((r) => r.json()),
+        apiFetch("/api/books").then((r) => r.json()),
+        apiFetch("/api/videos").then((r) => r.json()),
+        apiFetch("/api/podcasts").then((r) => r.json()),
+        apiFetch("/api/habits").then((r) => r.json()),
+        apiFetch(`/api/days?date=${todayKey()}`).then((r) => r.json()),
       ]);
       if (books.status === "fulfilled" && Array.isArray(books.value.books)) {
         setBookCount(books.value.books.length);
@@ -91,7 +92,7 @@ export default function Home() {
     setSaving(true);
     setSaveMsg("");
     try {
-      const res = await fetch("/api/capture", {
+      const res = await apiFetch("/api/capture", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         // Dashboard capture is PRIVATE by default — diary / book notes never
@@ -118,7 +119,7 @@ export default function Home() {
     setResults(null);
     setSearched(false);
     try {
-      const res = await fetch(`/api/search?q=${encodeURIComponent(q.trim())}`);
+      const res = await apiFetch(`/api/search?q=${encodeURIComponent(q.trim())}`);
       const data = await res.json();
       if (!res.ok) {
         setLevel(`Error: ${data.error ?? res.status}`);

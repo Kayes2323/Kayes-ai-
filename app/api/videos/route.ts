@@ -2,8 +2,11 @@
 // POST /api/videos — save a video: { url, title, channel?, whyMatters, tags? }.
 // The ORIGINAL URL is always kept — a summary may be lost, the source never is.
 // Videos are PUBLIC content (a public YouTube link is fine to capture via Telegram too).
+// Duplicate URLs: the document id is a hash of the URL and the write uses create(),
+// so "already saved" is an atomic conflict -> HTTP 409 (no read-then-write race).
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { requireOwner } from "@/lib/auth";
+import { COL, col, isAlreadyExists, listAll, readJson, shape, stamp, tokenize, urlDocId } from "@/lib/db";
 
 function cleanTags(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
@@ -15,31 +18,30 @@ function cleanTags(value: unknown): string[] {
 }
 
 export async function GET(req: NextRequest) {
-  const q = req.nextUrl.searchParams.get("q")?.trim() ?? "";
-  const videos = await prisma.video.findMany({
-    where: q
-      ? {
-          OR: [
-            { title: { contains: q, mode: "insensitive" } },
-            { channel: { contains: q, mode: "insensitive" } },
-            { tags: { has: q.toLowerCase() } },
-          ],
-        }
-      : undefined,
-    orderBy: { createdAt: "desc" },
-    take: 100,
-  });
+  const denied = await requireOwner(req);
+  if (denied) return denied;
+
+  const q = req.nextUrl.searchParams.get("q")?.trim().toLowerCase() ?? "";
+  const all = await listAll(COL.videos, { orderBy: "createdAt", dir: "desc", limit: 500 });
+  const videos = (
+    q
+      ? all.filter(
+          (v) =>
+            String(v.title ?? "").toLowerCase().includes(q) ||
+            String(v.channel ?? "").toLowerCase().includes(q) ||
+            ((v.tags as string[] | undefined) ?? []).includes(q),
+        )
+      : all
+  ).slice(0, 100);
   return NextResponse.json({ videos });
 }
 
 export async function POST(req: NextRequest) {
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
-  }
-  const b = body as Record<string, unknown>;
+  const denied = await requireOwner(req);
+  if (denied) return denied;
+
+  const b = await readJson(req);
+  if (!b) return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   const url = typeof b.url === "string" ? b.url.trim() : "";
   const title = typeof b.title === "string" ? b.title.trim() : "";
   const whyMatters = typeof b.whyMatters === "string" ? b.whyMatters.trim() : "";
@@ -49,9 +51,7 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "url must be a valid http(s) URL." }, { status: 400 });
   }
-  if (!title) {
-    return NextResponse.json({ error: "title is required." }, { status: 400 });
-  }
+  if (!title) return NextResponse.json({ error: "title is required." }, { status: 400 });
   if (!whyMatters) {
     return NextResponse.json(
       { error: "whyMatters is required — one line: why must this video never be lost?" },
@@ -59,23 +59,26 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const channel = typeof b.channel === "string" ? b.channel.trim().slice(0, 200) || null : null;
+  const data = {
+    ...stamp(),
+    url,
+    title: title.slice(0, 300),
+    channel,
+    whyMatters: whyMatters.slice(0, 1000),
+    keyPoints: [] as string[],
+    tags: cleanTags(b.tags),
+    watchedAt: null,
+    searchKeywords: tokenize(title, channel, whyMatters),
+  };
+  const ref = col(COL.videos).doc(urlDocId(url));
   try {
-    const video = await prisma.video.create({
-      data: {
-        url,
-        title: title.slice(0, 300),
-        channel:
-          typeof b.channel === "string" ? b.channel.trim().slice(0, 200) || null : null,
-        whyMatters: whyMatters.slice(0, 1000),
-        tags: cleanTags(b.tags),
-      },
-    });
-    return NextResponse.json({ video }, { status: 201 });
+    await ref.create(data);
   } catch (err) {
-    // P2002 = unique constraint — this URL is already saved.
-    if (err instanceof Error && "code" in err && (err as { code?: string }).code === "P2002") {
+    if (isAlreadyExists(err)) {
       return NextResponse.json({ error: "This URL is already saved in the library." }, { status: 409 });
     }
     throw err;
   }
+  return NextResponse.json({ video: shape(ref.id, data) }, { status: 201 });
 }

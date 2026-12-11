@@ -5,7 +5,8 @@
 // Podcasts are PUBLIC content — the show/episode metadata may be summarised
 // by a free cloud model later, but Kayes's own implementation plan stays private.
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { requireOwner } from "@/lib/auth";
+import { COL, col, listAll, readJson, shape, stamp, tokenize } from "@/lib/db";
 
 const PLAN_STATUSES = ["PLANNED", "DOING", "DONE"] as const;
 
@@ -18,19 +19,19 @@ function cleanStrings(value: unknown): string[] {
     .slice(0, 50);
 }
 
-export async function GET() {
-  const podcasts = await prisma.podcast.findMany({ orderBy: { createdAt: "desc" }, take: 100 });
+export async function GET(req: NextRequest) {
+  const denied = await requireOwner(req);
+  if (denied) return denied;
+  const podcasts = await listAll(COL.podcasts, { orderBy: "createdAt", dir: "desc", limit: 100 });
   return NextResponse.json({ podcasts });
 }
 
 export async function POST(req: NextRequest) {
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
-  }
-  const b = body as Record<string, unknown>;
+  const denied = await requireOwner(req);
+  if (denied) return denied;
+
+  const b = await readJson(req);
+  if (!b) return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   const show = typeof b.show === "string" ? b.show.trim() : "";
   const episode = typeof b.episode === "string" ? b.episode.trim() : "";
   if (!show || !episode) {
@@ -38,18 +39,19 @@ export async function POST(req: NextRequest) {
   }
   const planStatus =
     typeof b.planStatus === "string" && (PLAN_STATUSES as readonly string[]).includes(b.planStatus)
-      ? (b.planStatus as (typeof PLAN_STATUSES)[number])
+      ? b.planStatus
       : "PLANNED";
-
-  const podcast = await prisma.podcast.create({
-    data: {
-      show: show.slice(0, 300),
-      episode: episode.slice(0, 300),
-      keyLearnings: cleanStrings(b.keyLearnings),
-      implementPlan:
-        typeof b.implementPlan === "string" ? b.implementPlan.trim().slice(0, 5000) || null : null,
-      planStatus,
-    },
-  });
-  return NextResponse.json({ podcast }, { status: 201 });
+  const keyLearnings = cleanStrings(b.keyLearnings);
+  const data = {
+    ...stamp(),
+    show: show.slice(0, 300),
+    episode: episode.slice(0, 300),
+    keyLearnings,
+    implementPlan: typeof b.implementPlan === "string" ? b.implementPlan.trim().slice(0, 5000) || null : null,
+    planStatus,
+    listenedAt: null,
+    searchKeywords: tokenize(show, episode, keyLearnings),
+  };
+  const ref = await col(COL.podcasts).add(data);
+  return NextResponse.json({ podcast: shape(ref.id, data) }, { status: 201 });
 }

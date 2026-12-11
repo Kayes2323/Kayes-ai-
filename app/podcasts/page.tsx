@@ -14,6 +14,7 @@ import EmptyState from "@/src/components/EmptyState";
 import SectionHeader from "@/src/components/SectionHeader";
 import ErrorNotice from "@/src/components/ErrorNotice";
 import Skeleton from "@/src/components/Skeleton";
+import { apiFetch } from "@/src/lib/api";
 
 type Podcast = {
   id: string;
@@ -36,7 +37,7 @@ export default function PodcastsPage() {
 
   async function load() {
     try {
-      const res = await fetch("/api/podcasts");
+      const res = await apiFetch("/api/podcasts");
       const data = await res.json();
       if (res.ok) {
           setPodcasts(data.podcasts);
@@ -55,7 +56,7 @@ export default function PodcastsPage() {
 
   async function addPodcast() {
     if (!show.trim() || !episode.trim()) return;
-    const res = await fetch("/api/podcasts", {
+    const res = await apiFetch("/api/podcasts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -78,7 +79,7 @@ export default function PodcastsPage() {
   }
 
   async function setStatus(id: string, planStatus: string) {
-    const res = await fetch(`/api/podcasts/${id}`, {
+    const res = await apiFetch(`/api/podcasts/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ planStatus }),

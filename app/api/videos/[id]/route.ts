@@ -2,7 +2,8 @@
 // keyPoints is the summary of what was learned from the video.
 // The url itself is never changed — the original source must stay intact.
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { requireOwner } from "@/lib/auth";
+import { COL, col, nowIso, readJson, tokenize, toApi } from "@/lib/db";
 
 function cleanStrings(value: unknown, max = 20): string[] | undefined {
   if (!Array.isArray(value)) return undefined;
@@ -14,14 +15,12 @@ function cleanStrings(value: unknown, max = 20): string[] | undefined {
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await requireOwner(req);
+  if (denied) return denied;
   const { id } = await params;
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
-  }
-  const b = body as Record<string, unknown>;
+
+  const b = await readJson(req);
+  if (!b) return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   const data: Record<string, unknown> = {};
   if (typeof b.title === "string" && b.title.trim()) data.title = b.title.trim().slice(0, 300);
   if (typeof b.channel === "string") data.channel = b.channel.trim().slice(0, 200) || null;
@@ -39,10 +38,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     );
   }
 
-  try {
-    const video = await prisma.video.update({ where: { id }, data });
-    return NextResponse.json({ video });
-  } catch {
-    return NextResponse.json({ error: "Video not found." }, { status: 404 });
-  }
+  const ref = col(COL.videos).doc(id);
+  const existing = await ref.get();
+  if (!existing.exists) return NextResponse.json({ error: "Video not found." }, { status: 404 });
+  const merged = { ...(existing.data() as Record<string, unknown>), ...data };
+  await ref.update({
+    ...data,
+    updatedAt: nowIso(),
+    searchKeywords: tokenize(merged.title as string, merged.channel as string | null, merged.whyMatters as string),
+  });
+  return NextResponse.json({ video: toApi(await ref.get()) });
 }
