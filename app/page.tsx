@@ -12,6 +12,7 @@ import { useEffect, useState } from "react";
 import Icon from "@/src/components/Icon";
 import EmptyState from "@/src/components/EmptyState";
 import { apiFetch } from "@/src/lib/api";
+import { WeekChart, MissionDonut } from "@/src/components/DashCharts";
 
 type SearchResults = {
   inbox: { id: string; rawText: string; source: string; createdAt: string }[];
@@ -25,6 +26,11 @@ type SearchResults = {
 
 function todayKey(): string {
   return dhakaToday(); // Asia/Dhaka day, not UTC
+}
+
+function greeting(): string {
+  const h = Number(new Date().toLocaleString("en-GB", { timeZone: "Asia/Dhaka", hour: "2-digit", hour12: false }));
+  return h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 }
 
 function dhakaDate(): string {
@@ -54,7 +60,15 @@ export default function Home() {
   const [videoCount, setVideoCount] = useState<number | null>(null);
   const [podcastCount, setPodcastCount] = useState<number | null>(null);
   const [habitCount, setHabitCount] = useState<number | null>(null);
+  const [week, setWeek] = useState<{ date: string; n: number }[] | null>(null);
+  const [mStatus, setMStatus] = useState<Record<string, number> | null>(null);
+  const [missionCount, setMissionCount] = useState<number | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [lib, setLib] = useState<{ books: number; notes: number; videos: number; diary: number } | null>(null);
+
+  useEffect(() => {
+    try { setGuideOpen(localStorage.getItem("kayes-guide-done") !== "1"); } catch { setGuideOpen(true); }
+  }, []);
 
   useEffect(() => {
     async function loadStats() {
@@ -86,7 +100,7 @@ export default function Home() {
       }
     }
     loadStats();
-    apiFetch("/api/stats").then((r) => (r.ok ? r.json() : null)).then((d) => { if (d?.stats) setLib(d.stats); }).catch(() => {});
+    apiFetch("/api/stats").then((r) => (r.ok ? r.json() : null)).then((d) => { if (d?.stats) { setLib(d.stats); setMissionCount(d.stats.missions); } if (d?.week) setWeek(d.week); if (d?.missionStatus) setMStatus(d.missionStatus); }).catch(() => {});
   }, []);
 
   async function save() {
@@ -148,24 +162,76 @@ export default function Home() {
 
   return (
     <>
-      {/* ---- Hero: mascot greeting ---- */}
+      {/* ---- Greeting ---- */}
       <section className="hero">
-        <img
-          src="/mascot/master-anchor.webp"
-          alt="Kayes — your KAYES AI mascot"
-          className="hero-mascot"
-          width={96}
-          height={96}
-        />
+        <img src="/mascot/master-anchor.webp" alt="" className="hero-mascot" width={72} height={72} />
         <div>
-          <h1 className="hero-greeting">Welcome back, Kayes</h1>
+          <h1 className="hero-greeting">{greeting()}, Kayes</h1>
           <p className="hero-date">{dhakaDate()}</p>
-          <p className="hero-line">What did you learn today? Save it before it slips away.</p>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => window.dispatchEvent(new Event("kayes:replay-intro"))}>
-            Replay welcome
-          </button>
         </div>
       </section>
+      {/* ---- Quick capture ---- */}
+      <section className="card wide">
+        <h2 className="card-title">Save something — in seconds</h2>
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          rows={4}
+          placeholder="A thought, a book page (e.g. 48 Laws page 112...), a video link, a diary line..."
+          className="textarea"
+          aria-label="Save something to the vault"
+        />
+        <p className="small">
+          Saved as <strong>PRIVATE</strong> from this dashboard. Telegram capture is PUBLIC only —
+          never send private diary or book notes there.
+        </p>
+        <button onClick={save} disabled={saving || !text.trim()} className="btn btn-block">
+          {saving ? "Saving…" : "Save to vault"}
+        </button>
+        {saveMsg && <p className="msg" style={{ marginBottom: 0 }}>{saveMsg}</p>}
+      </section>
+
+      {/* ---- Dashboard (Canva: Commander Dashboard) ---- */}
+      <section aria-label="Overview" className="dash">
+        <Link href="/missions" className="dash-hero">
+          <span className="dash-hero-num">{missionCount ?? "—"}</span>
+          <span className="dash-hero-label">Missions</span>
+          <span className="dash-hero-sub">Tap to plan &amp; track →</span>
+        </Link>
+        <div className="dash-stats">
+          <div className="stat"><div className="stat-num">{pagesToday ?? "—"}</div><div className="stat-label">pages today</div></div>
+          <div className="stat"><div className="stat-num teal">{bestStreak ?? "—"}</div><div className="stat-label">best streak</div></div>
+          <div className="stat"><div className="stat-num blue">{lib?.notes ?? "—"}</div><div className="stat-label">book notes</div></div>
+        </div>
+      </section>
+
+      <section className="card dash-charts wide" aria-label="Progress">
+        <div>
+          <h2 className="card-title">This week</h2>
+          {week ? <WeekChart data={week} /> : <p className="small">Loading…</p>}
+        </div>
+        <div>
+          <h2 className="card-title">Mission status</h2>
+          {mStatus ? <MissionDonut counts={mStatus} /> : <p className="small">Loading…</p>}
+        </div>
+      </section>
+
+      {guideOpen && (
+        <section className="card guide" aria-label="How to use">
+          <h2 className="card-title">কীভাবে ব্যবহার করবে — ৫ ধাপ</h2>
+          <ol className="guide-list">
+            <li><b>Save:</b> উপরের বাক্সে যা শিখলে লিখে “Save to vault” চাপো।</li>
+            <li><b>Books:</b> বই যোগ করো, পড়ার সময় page-wise note রাখো।</li>
+            <li><b>Days:</b> রোজ রাতে ২ লাইন diary — কতটা পড়লে, কী শিখলে।</li>
+            <li><b>Habits:</b> একটা বদভ্যাস বেছে তার বদলি অভ্যাস লেখো, রোজ tick দাও।</li>
+            <li><b>AI Chat:</b> “More” → AI Chat-এ যেকোনো প্রশ্ন করো (private কথা লিখো না)।</li>
+          </ol>
+          <button type="button" className="btn btn-ghost btn-sm"
+            onClick={() => { try { localStorage.setItem("kayes-guide-done", "1"); } catch {} setGuideOpen(false); }}>
+            বুঝেছি, আর দেখাবে না
+          </button>
+        </section>
+      )}
 
       {/* ---- Search on top ---- */}
       <section className="card">
@@ -286,48 +352,11 @@ export default function Home() {
         )}
       </section>
 
-      {/* ---- Quick capture ---- */}
-      <section className="card">
-        <h2 className="card-title">Save something — in seconds</h2>
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          rows={4}
-          placeholder="A thought, a book page (e.g. 48 Laws page 112...), a video link, a diary line..."
-          className="textarea"
-          aria-label="Save something to the vault"
-        />
-        <p className="small">
-          Saved as <strong>PRIVATE</strong> from this dashboard. Telegram capture is PUBLIC only —
-          never send private diary or book notes there.
-        </p>
-        <button onClick={save} disabled={saving || !text.trim()} className="btn btn-block">
-          {saving ? "Saving…" : "Save to vault"}
-        </button>
-        {saveMsg && <p className="msg" style={{ marginBottom: 0 }}>{saveMsg}</p>}
-      </section>
-
-      {/* ---- Today's snapshot ---- */}
-      <div className="stat-grid" aria-label="Today's snapshot">
-        <div className="stat">
-          <div className="stat-num">{pagesToday ?? "—"}</div>
-          <div className="stat-label">pages read today</div>
-        </div>
-        <div className="stat">
-          <div className="stat-num teal">{bestStreak ?? "—"}</div>
-          <div className="stat-label">best habit streak (days)</div>
-        </div>
-        <div className="stat">
-          <div className="stat-num blue">{bookCount ?? "—"}</div>
-          <div className="stat-label">books in the vault</div>
-        </div>
-      </div>
-
       {/* ---- Knowledge Library (counts from your own data) ---- */}
       <section className="card" aria-label="Knowledge Library">
         <h2 className="card-title">Knowledge Library</h2>
         <p className="small" style={{ marginTop: 0 }}>Books, notes, videos and diary entries in one searchable layer.</p>
-        <div className="stat-grid">
+        <div className="stat-grid" style={{ gridTemplateColumns: "repeat(4, 1fr)" }}>
           {([["Books", lib?.books], ["Notes", lib?.notes], ["Videos", lib?.videos], ["Diary", lib?.diary]] as const).map(([label, n]) => (
             <div className="stat" key={label}>
               <div className="stat-num blue">{n ?? "—"}</div>
