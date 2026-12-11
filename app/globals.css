@@ -449,3 +449,21 @@ img { display: block; max-width: 100%; }
 .chat-send:disabled { background: #CBD5E1; cursor: not-allowed; }
 .chat-toggle { display: flex; gap: 8px; align-items: center; justify-content: center; font-size: 12.5px; color: #64748B; margin: 8px 0 2px; }
 @media (min-width: 768px) { .chat { min-height: calc(100dvh - 120px); } .chat-composer-wrap { bottom: 12px; } }
+
+/* ---------- Home dashboard (Canva Commander Dashboard) ---------- */
+.dash { display: grid; grid-template-columns: 1fr; gap: 12px; margin: 16px 0; }
+.dash-hero { display: flex; flex-direction: column; justify-content: flex-end; min-height: 130px; padding: 18px 20px; border-radius: 22px; background: linear-gradient(135deg, #2F5BD0, #3B6BE6); color: #fff; text-decoration: none; box-shadow: 0 8px 22px rgba(47,91,208,.25); }
+.dash-hero-num { font-size: 46px; font-weight: 800; line-height: 1; }
+.dash-hero-label { font-size: 16px; font-weight: 700; margin-top: 4px; }
+.dash-hero-sub { font-size: 13px; opacity: .85; margin-top: 2px; }
+.dash-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.dash-stats .stat { margin: 0; }
+.dash-charts { display: grid; grid-template-columns: 1fr; gap: 20px; }
+.chart { margin: 0; }
+.chart figcaption { margin-top: 4px; }
+.donut { display: flex; align-items: center; gap: 18px; }
+.legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+.guide-list { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 8px; line-height: 1.55; }
+@media (min-width: 768px) { .dash { grid-template-columns: 220px 1fr; } .dash-charts { grid-template-columns: 1.6fr 1fr; } }
+.shell > .card.wide { grid-column: 1 / -1; }
